@@ -877,7 +877,7 @@ for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a work
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, deletedSnapshotMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, deletedSnapshotMigration, cycleMigratedQuotaMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
@@ -886,6 +886,7 @@ async function createD1SQLite() {
     readFile(new URL('./migrations/0006_cloud_cycle_workspace_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0007_custom_product_quota_20.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0008_deleted_snapshots.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0013_cloud_cycle_migrated_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
@@ -894,18 +895,20 @@ async function createD1SQLite() {
   sqlite.exec(deletedBillingMigration);
   sqlite.exec(tstmLockMigration);
   sqlite.exec(cycleWorkspaceQuotaMigration);
+  sqlite.exec(cycleMigratedQuotaMigration);
   sqlite.exec(customProductQuotaMigration);
   sqlite.exec(deletedSnapshotMigration);
-  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration };
+  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, cycleMigratedQuotaMigration, customProductQuotaMigration };
 }
 
 test('the D1 schema and Worker quota constants agree in SQLite', async () => {
-  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration } = await createD1SQLite();
+  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, cycleMigratedQuotaMigration, customProductQuotaMigration } = await createD1SQLite();
   try {
     assert.equal(MAX_PRODUCT_METRIC_DAILY_EVENTS, 500);
     assert.match(workerSource, /from '\.\.\/server\/cloud-cycle-quota\.js'/);
     for (const cap of new Set(Object.values(CLOUD_CYCLE_QUOTA_BY_WORKSPACE))) {
       assert.ok(cycleWorkspaceQuotaMigration.includes(`>= ${cap}`), `cloud cycle SQL quota should remain ${cap}`);
+      assert.ok(cycleMigratedQuotaMigration.includes(`>= ${cap}`), `migrated cloud cycle SQL quota should remain ${cap}`);
     }
     for (const [constant, limit] of [['MAX_CUSTOM_PRODUCTS', 20], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
       assert.match(workerSource, new RegExp(`const ${constant} = ${limit};`));
@@ -963,7 +966,7 @@ function assertCloudCycleSqliteWrites(sqlite) {
     (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ? AND ${workspaceSql} = ?)
       OR (? = 0 AND NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0 AND ${workspaceSql} = ?) < ?)
+        AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND ${workspaceSql} = ?) < ?)
     ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
       metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
       payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
@@ -1016,13 +1019,12 @@ test('D1 capacity and merge SQL execute against SQLite', async () => {
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, migration_import, created_at, updated_at)
       VALUES (?, 'user_migrating', 'cycle', '2026-10-15', '{}', '{}', 2, 1, 'created', 'updated')`);
     for (let index = 0; index < 101; index += 1) importCycle.run(`import-${index}`);
+    // Migrated rows count toward the new-write cap: a normal write is refused while the import itself is not.
     const concurrentNormalWrite = sqlite.prepare(`INSERT INTO cloud_cycles
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
       VALUES ('concurrent', 'user_migrating', 'cycle', '2026-10-15', '{}', '{}', 2, 'created', 'updated')`);
-    assert.doesNotThrow(() => concurrentNormalWrite.run());
-    const activeCycleWrite = sqlite.prepare("INSERT INTO cloud_cycles (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at) VALUES (?, 'user_migrating', 'cycle', '2026-10-15', '{}', '{}', 2, 'created', 'updated')");
-    for (let index = 0; index < 99; index += 1) activeCycleWrite.run(`active-${index}`);
-    assert.throws(() => activeCycleWrite.run('active-over-limit'), /cloud_cycle_quota_reached/);
+    assert.throws(() => concurrentNormalWrite.run(), /cloud_cycle_quota_reached/);
+    assert.doesNotThrow(() => importCycle.run('import-over-limit'));
 
     const metricInsert = sqlite.prepare(`INSERT INTO product_metric_events (event_id, event_date, installation_id, event_type, user_id)
       VALUES (?, ?, ?, ?, ?)`);

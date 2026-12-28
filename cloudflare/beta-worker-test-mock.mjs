@@ -477,7 +477,7 @@ function isMissingUpdateOnlyCloudCycle(sql, previous, params) {
 function cloudCycleQuotaExceeded({ db, sql, userId, metadataJson, previous, params }) {
   if (!sql.includes('SELECT ?') || previous) return false;
   const workspaceId = mockCloudCycleWorkspace({ metadata_json: metadataJson });
-  const count = [...db.cloudCycles.values()].filter((row) => row.user_id === userId && row.migration_import !== 1
+  const count = [...db.cloudCycles.values()].filter((row) => row.user_id === userId
     && mockCloudCycleWorkspace(row) === workspaceId).length;
   // The quota is the final bind: [..., userId, workspaceId, quota].
   return count >= params.at(-1);
