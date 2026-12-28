@@ -157,12 +157,47 @@ export const hasTrimmableOutlookPolygons = (
 
 export { createTrimResult };
 
+const buildCustomLayerTrimPreviewFeatures = (
+  layer: CustomLayerCollection['layers'][number],
+  landMask: LandMaskFeature,
+  strategy: LandMaskStrategy,
+  result: TrimOutlookDataResult,
+): Feature[] => layer.features.flatMap((feature, index) => {
+  const geometry = feature.geometry as Polygon | MultiPolygon;
+  if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') {
+    return [];
+  }
+
+  const trimmed = trimOutlookGeometry(geometry, landMask, strategy);
+  if (!trimmed.geometry || isTrimmedGeometryEmpty(trimmed.geometry)) {
+    return [];
+  }
+
+  const trimmedFeature = { ...feature, geometry: trimmed.geometry };
+  const isStorable = isCustomPolygonFeature(trimmedFeature, layer.id);
+  const previewGeometry = isStorable ? trimmed.geometry : geometry;
+  if (!isStorable) {
+    recordFailure(result, 'A trimmed custom polygon was too complex to save, so its preview kept the original shape.');
+  }
+
+  return [{
+    ...feature,
+    id: `trim-preview:${String(feature.id ?? `${layer.id}:${index}`)}`,
+    geometry: previewGeometry,
+    properties: {
+      ...feature.properties,
+      trimPreview: true,
+    },
+  }];
+});
+
 /** Builds trimmed copies for preview rendering without mutating source data. */
 export const buildTrimmedOutlookPreviewFeatures = (
   outlookData: OutlookData,
   landMask: LandMaskFeature,
   strategy: LandMaskStrategy,
   customLayers?: CustomLayerCollection,
+  result: TrimOutlookDataResult = createTrimResult(),
 ): Feature[] => {
   const previewFeatures: Feature[] = [];
 
@@ -202,32 +237,7 @@ export const buildTrimmedOutlookPreviewFeatures = (
   });
 
   (customLayers?.layers ?? []).forEach((layer) => {
-    layer.features.forEach((feature) => {
-      const geometry = feature.geometry as Polygon | MultiPolygon;
-      if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') {
-        return;
-      }
-
-      const trimmed = trimOutlookGeometry(geometry, landMask, strategy);
-      if (!trimmed.geometry || isTrimmedGeometryEmpty(trimmed.geometry)) {
-        return;
-      }
-
-      const trimmedFeature = { ...feature, geometry: trimmed.geometry };
-      if (!isCustomPolygonFeature(trimmedFeature, layer.id)) {
-        return;
-      }
-
-      const previewFeature = {
-        ...trimmedFeature,
-        id: `trim-preview:${String(feature.id ?? layer.id)}`,
-        properties: {
-          ...feature.properties,
-          trimPreview: true,
-        },
-      };
-      previewFeatures.push(previewFeature);
-    });
+    previewFeatures.push(...buildCustomLayerTrimPreviewFeatures(layer, landMask, strategy, result));
   });
 
   return previewFeatures;
