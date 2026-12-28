@@ -24,6 +24,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
 
 - **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
+- **Account forecast activity:** The signed-in Account page shows a six-month activity grid with one square per day, darker for more forecasts that day. It counts the forecasts you still have saved on this device, plus your cloud saves for Premium accounts, and a forecast saved both ways counts once.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
 - **Saved cycle dates:** History and Copy from Previous show the forecast's own date instead of the day before.
@@ -36,6 +37,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Winter layout choice:** Switch between sidebar and bottom-tab layouts, keep the choice on this device, and send an optional one-time preference through the existing feedback service.
 - **Winter bottom-tab layout:** Added the full-width map workspace with Map, Discussion, and Timeline surfaces plus a bottom control dock for drawing, windows, layers, categories, and areas. On local and beta, open `/forecast/winter?winterLayout=bottom` to preview it; the sidebar stays the default.
 - **Winter drawing and layers:** Winter now has a layer editor for renaming, deleting, and setting probabilistic probability values, an inches/centimeters amount-unit setting that updates category ranges and legend exports, open-ended category lower bounds, and a probability percent field on areas drawn on probabilistic layers. Both layouts share the same controls.
+- **Winter time windows and timeline edits:** Edit or delete a time window or a timeline entry in both Winter layouts. Deleting a window with areas first says how many areas will go. Window and timeline edits now join Ctrl/Cmd+Z undo.
 - **Winter undo shortcuts:** Ctrl/Cmd+Z undoes and Ctrl+Y or Ctrl/Cmd+Shift+Z redoes Winter drawing edits, as in Severe. The shortcuts leave text fields and the discussion editor alone.
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 - **Year in Forecasting preview:** A new recap page shows a signed-in user's forecast year in a cream-and-ink SHIFT theme, with yearly totals, monthly activity, where focus moved, hazard mix, graded highlights, forecaster type, and share cards. Signed-out visitors see a sign-in prompt instead of the recap. The preview stays behind its local development flag while account history is wired in.
@@ -65,6 +67,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Winter map panning:** The Winter map pans and zooms past the Great Lakes area like the Severe map, and the box tool works wherever the map is. The map opens on the continental US, or on your areas when the forecast already has some.
+- **Polygon dragging after a tier switch:** Polygons and vertices from another outlook tier or custom category can be dragged again after you switch tiers or categories, instead of the map panning when you grab them.
+- **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and deleting a cloud save does not lower the totals once the account has seen it.
 - **AI development disclosure on home:** The AI Development Disclosure is back on the default home page. It sits as a quiet line at the bottom, under the contact line, for signed-out and signed-in visitors. Its problem-reporting line offers the feedback form first, then the GFC Support Discord and GitHub Issues.
 - **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
 - **Cloud Library Load button:** The Load button on each cloud card now shows white text on its blue in light mode instead of dark text that was hard to read. Its hover state and the Account page's "Open Cloud Library" button also keep white text readable in both themes.

@@ -333,11 +333,15 @@ test('event allowlist rejects unknown names and fields', () => {
   assert.equal(ALLOWED_EVENTS.includes('winter_workspace_opened'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_window_created'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_area_drawn'), true);
+  for (const event of ['winter_window_updated', 'winter_window_deleted', 'winter_timeline_updated', 'winter_timeline_deleted']) {
+    assert.equal(ALLOWED_EVENTS.includes(event), true, event);
+  }
   assert.equal(ALLOWED_EVENTS.includes('winter_exported'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_sample_loaded'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_layout_used'), true);
   assert.equal(ALLOWED_EVENTS.includes('forecast_shared'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_opened'), true);
+  assert.equal(ALLOWED_EVENTS.includes('account_activity_viewed'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_last_scene_reached'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_guess'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_voice_switched'), true);

@@ -6,6 +6,7 @@ import type { WinterForecastController } from '../core/useWinterForecast';
 import type { WinterForecastDoc, WinterNotify, WinterTool } from '../core/winterTypes';
 import { WindowsPanel, type NewWindowInput } from './panels/WindowsPanel';
 import { TimelinePanel, type NewTimelineInput } from './panels/TimelinePanel';
+import type { TimelineEditInput, WindowEditInput } from '../core/winterWindowEdits';
 import { LayersPanel } from './panels/LayersPanel';
 import { AreasPanel } from './panels/AreasPanel';
 import { DiscussionPanel } from './panels/DiscussionPanel';
@@ -27,7 +28,11 @@ export interface WinterRailProps {
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
   onAddWindow: (input: NewWindowInput) => void;
+  onUpdateWindow: (input: WindowEditInput) => void;
+  onRemoveWindow: (id: string) => void;
   onAddTimelineEntry: (input: NewTimelineInput) => void;
+  onUpdateTimelineEntry: (input: TimelineEditInput) => void;
+  onRemoveTimelineEntry: (id: string) => void;
   onSelectLayer: (id: string) => void;
   onDeleteSelectedArea: () => void;
   onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
@@ -38,6 +43,7 @@ export interface WinterRailProps {
 }
 
 // skipcq: JS-D1001
+// @codescene(disable:"Large Method")
 export const WinterRail: React.FC<WinterRailProps> = ({
   controller,
   tab,
@@ -47,7 +53,11 @@ export const WinterRail: React.FC<WinterRailProps> = ({
   onToggleCompare,
   onSelectWindow,
   onAddWindow,
+  onUpdateWindow,
+  onRemoveWindow,
   onAddTimelineEntry,
+  onUpdateTimelineEntry,
+  onRemoveTimelineEntry,
   onSelectLayer,
   onDeleteSelectedArea,
   onUpdateAreaCategory,
@@ -85,12 +95,16 @@ export const WinterRail: React.FC<WinterRailProps> = ({
 
         {tab === 'forecast' ? (
           <div className="winter-rail__sections">
+            {/* Keyed on the reset key, so an open edit form closes when another forecast replaces the document. */}
             <WindowsPanel
+              key={discussionResetKey}
               doc={doc}
               compareOpen={compareOpen}
               onToggleCompare={onToggleCompare}
               onSelectWindow={onSelectWindow}
               onAddWindow={onAddWindow}
+              onUpdateWindow={onUpdateWindow}
+              onRemoveWindow={onRemoveWindow}
             />
             <LayersPanel
               doc={doc}
@@ -115,8 +129,11 @@ export const WinterRail: React.FC<WinterRailProps> = ({
         {tab === 'timeline' ? (
           <div className="winter-rail__sections">
             <TimelinePanel
+              key={discussionResetKey}
               doc={doc}
               onAddTimelineEntry={onAddTimelineEntry}
+              onUpdateTimelineEntry={onUpdateTimelineEntry}
+              onRemoveTimelineEntry={onRemoveTimelineEntry}
               onSelectWindow={handleTimelineWindowSelect}
             />
           </div>

@@ -647,3 +647,113 @@ describe('WinterSidebarWorkspace', () => {
     expect(toast).toContain('…');
   });
 });
+
+describe('WinterSidebarWorkspace window and timeline edits', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    addToast.mockClear();
+    jest.mocked(trackEvent).mockClear();
+    jest.mocked(useWinterCloud).mockReturnValue(activeCloud);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('edits the active window with the same end-after-start check as creation', () => {
+    const { store } = renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit window Thursday night' }));
+    const form = screen.getByRole('form', { name: 'Edit time window' });
+    expect(within(form).getByLabelText('Name')).toHaveValue('Thursday night');
+    fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Thu Dec 17, 1:00 PM' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('This window ends before it starts');
+    expect(selectWinterWindows(store.getState())[0].name).toBe('Thursday night');
+
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Thursday late' } });
+    fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Fri Dec 18, 9:00 AM' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(windowCard('Thursday late')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('form', { name: 'Edit time window' })).not.toBeInTheDocument();
+    expect(trackEvent).toHaveBeenCalledWith('winter_window_updated', 'period');
+    expect(selectWinterWindows(store.getState())[0]).toMatchObject({ name: 'Thursday late' });
+  });
+
+  it('asks before deleting a window with areas, then deletes it and undoes the whole delete', () => {
+    const { store } = renderWorkspace();
+    loadSample();
+    const areasBefore = store.getState().winter.forecast.areas.filter((area) => area.windowId === 'w1').length;
+    expect(areasBefore).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete window Thursday night' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(new RegExp(`${areasBefore} areas? drawn in this window`))).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(windowCard('Thursday night')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete window Thursday night' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete window' }));
+    expect(screen.queryByRole('button', { name: /^Thursday night/ })).not.toBeInTheDocument();
+    expect(trackEvent).toHaveBeenCalledWith('winter_window_deleted', 'period');
+    expect(store.getState().winter.forecast.areas.some((area) => area.windowId === 'w1')).toBe(false);
+    expect(selectWinterTimelineEntries(store.getState()).find((entry) => entry.id === 't1')?.windowId).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(windowCard('Thursday night')).toBeInTheDocument();
+    expect(store.getState().winter.forecast.areas.filter((area) => area.windowId === 'w1')).toHaveLength(areasBefore);
+    expect(selectWinterTimelineEntries(store.getState()).find((entry) => entry.id === 't1')?.windowId).toBe('w1');
+  });
+
+  it('closes an open window or timeline edit when another forecast replaces the document', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit window Thursday night' }));
+    expect(screen.getByRole('form', { name: 'Edit time window' })).toBeInTheDocument();
+    loadSample();
+    expect(screen.queryByRole('form', { name: 'Edit time window' })).not.toBeInTheDocument();
+
+    openTab(/^Timeline/);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit entry Heavy band sets up near I-35' }));
+    expect(screen.getByRole('form', { name: 'Edit timeline entry' })).toBeInTheDocument();
+    openTab(/^Forecast/);
+    loadSample();
+    openTab(/^Timeline/);
+    expect(screen.queryByRole('form', { name: 'Edit timeline entry' })).not.toBeInTheDocument();
+  });
+
+  it('deletes a window with no areas straight away', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const windowForm = screen.getByRole('form', { name: 'New time window' });
+    fireEvent.change(within(windowForm).getByLabelText('Name'), { target: { value: 'Empty window' } });
+    fireEvent.click(within(windowForm).getByRole('button', { name: 'Create window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete window Empty window' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Empty window/ })).not.toBeInTheDocument();
+    expect(trackEvent).toHaveBeenCalledWith('winter_window_deleted', 'period');
+  });
+
+  it('edits and deletes timeline entries from the Timeline tab', () => {
+    const { store } = renderWorkspace();
+    loadSample();
+    openTab(/^Timeline/);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit entry Heavy band sets up near I-35' }));
+    const form = screen.getByRole('form', { name: 'Edit timeline entry' });
+    expect(within(form).getByLabelText('Entry')).toHaveValue('Heavy band sets up near I-35');
+    fireEvent.change(within(form).getByLabelText('Entry'), { target: { value: 'Heavy band sets up near I-35 late' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByText('Heavy band sets up near I-35 late')).toBeInTheDocument();
+    expect(selectWinterTimelineEntries(store.getState()).find((entry) => entry.id === 't2')).toMatchObject({
+      title: 'Heavy band sets up near I-35 late',
+      windowId: 'w1',
+    });
+    expect(trackEvent).toHaveBeenCalledWith('winter_timeline_updated', 'linked');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete entry Storm exits, cold air rushes in' }));
+    expect(screen.queryByText('Storm exits, cold air rushes in')).not.toBeInTheDocument();
+    expect(selectWinterTimelineEntries(store.getState()).some((entry) => entry.id === 't5')).toBe(false);
+    expect(trackEvent).toHaveBeenCalledWith('winter_timeline_deleted', 'unlinked');
+  });
+});

@@ -1,7 +1,8 @@
 /** Timeline rail tab: storm timeline entries with optional links to a time window. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Link2, Minus, Plus } from 'lucide-react';
+import { Link2, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { WinterForecastDoc, WinterTimelineEntry } from '../../core/winterTypes';
+import type { TimelineEditInput } from '../../core/winterWindowEdits';
 
 export interface NewTimelineInput {
   time: string;
@@ -13,12 +14,29 @@ export interface NewTimelineInput {
 export interface TimelinePanelProps {
   doc: WinterForecastDoc;
   onAddTimelineEntry: (input: NewTimelineInput) => void;
+  onUpdateTimelineEntry: (input: TimelineEditInput) => void;
+  onRemoveTimelineEntry: (id: string) => void;
   onSelectWindow: (id: string) => void;
 }
 
-// @codescene(disable:"Complex Method")
-export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimelineEntry, onSelectWindow }) => {
+/** Edit and Delete for one entry, in the same row style the layer editor uses. */
+const TimelineEntryActions: React.FC<{ entry: WinterTimelineEntry; onEdit: () => void; onDelete: () => void }> = ({ entry, onEdit, onDelete }) => (
+  <div className="winter-layer-actions">
+    <button type="button" className="winter-btn winter-btn--small" onClick={onEdit} aria-label={`Edit entry ${entry.title}`}>
+      <Pencil aria-hidden="true" />
+      <span>Edit</span>
+    </button>
+    <button type="button" className="winter-btn winter-btn--small winter-btn--danger" onClick={onDelete} aria-label={`Delete entry ${entry.title}`}>
+      <Trash2 aria-hidden="true" />
+      <span>Delete</span>
+    </button>
+  </div>
+);
+
+// @codescene(disable:"Complex Method", disable:"Large Method")
+export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimelineEntry, onUpdateTimelineEntry, onRemoveTimelineEntry, onSelectWindow }) => {
   const [timelineFormOpen, setTimelineFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [tlTime, setTlTime] = useState('');
   const [tlTitle, setTlTitle] = useState('');
   const [tlNote, setTlNote] = useState('');
@@ -29,20 +47,46 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimeline
     if (timelineFormOpen) tlTimeRef.current?.focus();
   }, [timelineFormOpen]);
 
-  const submitTimeline = (event: React.FormEvent): void => {
-    event.preventDefault();
-    const windowId = doc.windows.some((window) => window.id === tlWindowId) ? tlWindowId : null;
-    onAddTimelineEntry({
-      time: tlTime.trim() || 'Time TBD',
-      title: tlTitle.trim() || 'Untitled entry',
-      note: tlNote.trim(),
-      windowId,
-    });
+  const resetForm = (): void => {
     setTlTime('');
     setTlTitle('');
     setTlNote('');
     setTlWindowId('');
+    setEditingId(null);
     setTimelineFormOpen(false);
+  };
+
+  const openNewForm = (): void => {
+    resetForm();
+    setTimelineFormOpen(true);
+  };
+
+  const openEditForm = (entry: WinterTimelineEntry): void => {
+    setTlTime(entry.time);
+    setTlTitle(entry.title);
+    setTlNote(entry.note);
+    setTlWindowId(entry.windowId ?? '');
+    setEditingId(entry.id);
+    setTimelineFormOpen(true);
+  };
+
+  const removeEntry = (entry: WinterTimelineEntry): void => {
+    if (editingId === entry.id) resetForm();
+    onRemoveTimelineEntry(entry.id);
+  };
+
+  const submitTimeline = (event: React.FormEvent): void => {
+    event.preventDefault();
+    const windowId = doc.windows.some((window) => window.id === tlWindowId) ? tlWindowId : null;
+    const fields = {
+      time: tlTime.trim() || 'Time TBD',
+      title: tlTitle.trim() || 'Untitled entry',
+      note: tlNote.trim(),
+      windowId,
+    };
+    if (editingId) onUpdateTimelineEntry({ id: editingId, ...fields });
+    else onAddTimelineEntry(fields);
+    resetForm();
   };
 
   const timelineEntries: WinterTimelineEntry[] = doc.timeline;
@@ -54,7 +98,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimeline
           <h2 className="winter-section__title">Storm timeline</h2>
           <p className="winter-section__hint">Entries can link to a window, or stand on their own.</p>
         </div>
-        <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={() => setTimelineFormOpen(true)}>
+        <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={openNewForm}>
           <Plus aria-hidden="true" />
           <span>Add entry</span>
         </button>
@@ -81,6 +125,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimeline
                 </div>
                 <div className="winter-timeline__title">{entry.title}</div>
                 {entry.note ? <p className="winter-timeline__note">{entry.note}</p> : null}
+                <TimelineEntryActions entry={entry} onEdit={() => openEditForm(entry)} onDelete={() => removeEntry(entry)} />
               </li>
             );
           })}
@@ -88,7 +133,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimeline
       )}
 
       {timelineFormOpen ? (
-        <form className="winter-form" onSubmit={submitTimeline} aria-label="New timeline entry">
+        <form className="winter-form" onSubmit={submitTimeline} aria-label={editingId ? 'Edit timeline entry' : 'New timeline entry'}>
           <div className="winter-field-row">
             <label className="winter-field">
               <span>When</span>
@@ -111,8 +156,8 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimeline
             <textarea rows={2} value={tlNote} placeholder="What are you watching?" onChange={(event) => setTlNote(event.target.value)} />
           </label>
           <div className="winter-form__actions">
-            <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">Add entry</button>
-            <button type="button" className="winter-btn winter-btn--small" onClick={() => setTimelineFormOpen(false)}>Cancel</button>
+            <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">{editingId ? 'Save changes' : 'Add entry'}</button>
+            <button type="button" className="winter-btn winter-btn--small" onClick={resetForm}>Cancel</button>
           </div>
         </form>
       ) : null}

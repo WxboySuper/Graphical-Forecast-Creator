@@ -7,11 +7,12 @@ export const ALLOWED_EVENTS = Object.freeze([
   'mesoscale_layer_opened', 'mesoscale_workspace_opened', 'winter_workspace_opened',
   'winter_cloud_saved', 'winter_cloud_opened',
   'winter_window_created', 'winter_area_drawn', 'winter_exported', 'winter_sample_loaded', 'winter_layout_used',
+  'winter_window_updated', 'winter_window_deleted', 'winter_timeline_updated', 'winter_timeline_deleted',
   'verification_used', 'map_layer_changed', 'premium_feature_used', 'error_shown',
   'autosave_conflict_shown', 'autosave_conflict_resolved',
   'year_in_forecasting_opened', 'year_in_forecasting_last_scene_reached', 'year_in_forecasting_guess',
   'year_in_forecasting_voice_switched', 'year_in_forecasting_card_downloaded',
-  'desktop_launch',
+  'desktop_launch', 'account_activity_viewed',
 ]);
 
 // Mirrors ClientPlatform in src/desktop/desktopBridge.ts. A missing marker means the browser.

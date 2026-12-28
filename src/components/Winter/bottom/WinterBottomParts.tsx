@@ -4,6 +4,7 @@ import React from 'react';
 import { Download, Map as MapIcon, MessageSquareText, Save, Timer } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { WindowsPanel, type NewWindowInput } from '../sidebar/panels/WindowsPanel';
+import type { WindowEditInput } from '../core/winterWindowEdits';
 import { LayersPanel } from '../sidebar/panels/LayersPanel';
 import { CategoriesSection } from '../sidebar/panels/CategoriesSection';
 import { AreasPanel } from '../sidebar/panels/AreasPanel';
@@ -121,6 +122,10 @@ export interface DockProps {
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
   onAddWindow: (input: NewWindowInput) => void;
+  /** Changes when another forecast replaces the document; an open window edit form closes then. */
+  resetKey: number;
+  onUpdateWindow: (input: WindowEditInput) => void;
+  onRemoveWindow: (id: string) => void;
   onSelectLayer: (id: string | null) => void;
   onSelectArea: (id: string | null) => void;
   onSetTool: (tool: WinterTool) => void;
@@ -133,7 +138,7 @@ const DockPanel: React.FC<DockProps> = (props) => {
   const { doc, tab, tool, updateDoc, notify } = props;
   switch (tab) {
     case 'draw': return <DrawPanel doc={doc} tool={tool} updateDoc={updateDoc} onSelectLayer={props.onSelectLayer} />;
-    case 'windows': return <WindowsPanel doc={doc} compareOpen={props.compareOpen} onToggleCompare={props.onToggleCompare} onSelectWindow={props.onSelectWindow} onAddWindow={props.onAddWindow} />;
+    case 'windows': return <WindowsPanel key={props.resetKey} doc={doc} compareOpen={props.compareOpen} onToggleCompare={props.onToggleCompare} onSelectWindow={props.onSelectWindow} onAddWindow={props.onAddWindow} onUpdateWindow={props.onUpdateWindow} onRemoveWindow={props.onRemoveWindow} />;
     case 'layers': return <LayersPanel doc={doc} updateDoc={updateDoc} onSelectLayer={props.onSelectLayer} notify={notify} />;
     case 'categories': return <CategoriesSection key={doc.amountUnit} doc={doc} updateDoc={updateDoc} notify={notify} />;
     default: return <AreasPanel doc={doc} layout="bottom" tool={tool} selectedAreaId={props.selectedAreaId} onSelectArea={props.onSelectArea} onSetTool={props.onSetTool} onDeleteSelected={props.onDeleteSelected} onUpdateAreaCategory={props.onUpdateAreaCategory} onUpdateAreaThreshold={props.onUpdateAreaThreshold} />;
