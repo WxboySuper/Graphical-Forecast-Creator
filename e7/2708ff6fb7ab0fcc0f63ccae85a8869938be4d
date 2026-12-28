@@ -1,0 +1,19 @@
+src/utils/outlookPolygonMasking/trimOutlookData.ts
+  s_6a063d2a467b33::t_dc4d64f7140edd 34-40,42-48,50-56,58-61,63-67,69-72,74-78,80-83,86-93,112,137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e72708ff6fb7ab0fcc0f63ccae85a8869938be4d",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
