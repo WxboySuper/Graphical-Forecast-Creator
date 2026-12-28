@@ -94,8 +94,12 @@ const renderMetrics = ({
 };
 
 /** Reads the value shown under a summary tile label. */
-const tileValue = (label: string): string | null =>
-  screen.getByText(label).parentElement?.querySelector("strong")?.textContent ?? null;
+/** Tiles have no role of their own, so the value is read from the tile that holds the label. */
+const tileValue = (label: string): string | null => {
+  const labelNode = screen.getByText(label);
+  // eslint-disable-next-line testing-library/no-node-access -- the tile markup is the only link between label and value
+  return labelNode.parentElement?.querySelector("strong")?.textContent ?? null;
+};
 
 beforeEach(() => {
   localStorage.clear();
