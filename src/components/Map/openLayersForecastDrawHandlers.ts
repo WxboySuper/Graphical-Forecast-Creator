@@ -9,7 +9,8 @@ import type OLFeature from "ol/Feature";
 import type Geometry from "ol/geom/Geometry";
 import type { Feature as GeoJsonFeature, GeoJsonProperties, MultiPolygon, Polygon } from "geojson";
 import { v4 as uuidv4 } from "uuid";
-import { addCustomFeature, addFeature } from "../../store/forecastSlice";
+import { addCustomFeatureForCycle, addFeature } from "../../store/forecastSlice";
+import { isCustomPolygonFeature } from "../../lib/customFeatureValidation";
 import type { DayType } from "../../types/outlooks";
 import type { CustomCategoryTemplate, OneOffCustomLayer } from "../../types/customProducts";
 import type { LandMaskStrategy } from "../../utils/outlookPolygonMasking/types";
@@ -17,6 +18,8 @@ import { isPolygonOrMultiPolygon, toDrawnCustomFeature } from "./openLayersMapSt
 
 export interface DrawnFeatureHandlerOptions {
   currentDay: DayType;
+  cycleDate: string;
+  cycleGeneration: number;
   activeOutlookType: string;
   activeProbability: string;
   isSignificant: boolean;
@@ -32,7 +35,7 @@ export interface DrawnFeatureHandlerOptions {
   trimStrategy: LandMaskStrategy;
   trimAutoOnDraw: boolean;
   trimPreviewOnly: boolean;
-  dispatch: (action: ReturnType<typeof addFeature> | ReturnType<typeof addCustomFeature>) => unknown;
+  dispatch: (action: ReturnType<typeof addFeature> | ReturnType<typeof addCustomFeatureForCycle>) => unknown;
 }
 
 /** Persists a completed OpenLayers polygon as a custom or regular forecast feature. */
@@ -40,6 +43,7 @@ export const handleForecastDrawEnd = (
   event: { feature: OLFeature<Geometry> },
   options: DrawnFeatureHandlerOptions,
 ): void => {
+  const { currentDay, cycleDate, cycleGeneration } = options;
   const format = new GeoJSON();
   const geometry = event.feature.getGeometry();
   if (!geometry) return;
@@ -58,7 +62,24 @@ export const handleForecastDrawEnd = (
         options.customMode,
       );
       if (customFeature) {
-        options.dispatch(addCustomFeature(customFeature));
+        const trimmedGeometry = await options.trimGeometryForAutoDraw(
+          customFeature.geometry,
+          options.trimStrategy,
+          options.trimAutoOnDraw,
+          options.trimPreviewOnly,
+        );
+        if (!trimmedGeometry) return;
+
+        const trimmedFeature = { ...customFeature, geometry: trimmedGeometry };
+        if (isCustomPolygonFeature(trimmedFeature, customFeature.properties.customLayerId)) {
+          options.dispatch(addCustomFeatureForCycle({ feature: trimmedFeature, day: currentDay, cycleDate, cycleGeneration }));
+        } else {
+          captureException(new Error("Custom polygon trim output failed validation; the original geometry was kept."), {
+            tags: { featureOperation: "trim-custom-draw" },
+            extra: { failedCount: 1 },
+          });
+          options.dispatch(addCustomFeatureForCycle({ feature: customFeature, day: currentDay, cycleDate, cycleGeneration }));
+        }
         return;
       }
 
@@ -82,7 +103,7 @@ export const handleForecastDrawEnd = (
       };
       options.dispatch(addFeature({
         feature,
-        day: options.currentDay,
+        day: currentDay,
         isSignificant: options.isSignificant,
       }));
     } catch (error) {

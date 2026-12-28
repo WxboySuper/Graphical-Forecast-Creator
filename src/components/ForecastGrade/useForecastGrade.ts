@@ -79,13 +79,27 @@ const parseReportDate = (candidate?: string): string | null => {
   return Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== value ? null : value;
 };
 
+/** Adds whole days to an ISO calendar date, computed in UTC. */
+const addUtcDays = (isoDate: string, days: number): string => {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
 /**
- * Use the outlook's documented verification date before falling back to its
- * cycle date. This deliberately avoids treating an imported historic outlook
- * as though it were issued today.
+ * The package cycle date is the Day 1 report date. A Day N outlook forecasts
+ * N - 1 days after the cycle, so its default report date is the cycle date
+ * plus N - 1 (#2558). A day's `validDate` is the instant the outlook was
+ * created (set by the app and carried through saved files), so its UTC date
+ * can land a day late for evening local work. It is only a fallback for a
+ * package whose cycle date cannot be parsed.
  */
 export const resolvePackageReportDate = (forecast: ForecastCycle, day: DayType): string | null => {
-  return parseReportDate(forecast.days[day]?.metadata?.validDate) ?? parseReportDate(forecast.cycleDate);
+  const cycleDate = parseReportDate(forecast.cycleDate);
+  if (cycleDate) {
+    return addUtcDays(cycleDate, Math.max(0, day - 1));
+  }
+  return parseReportDate(forecast.days[day]?.metadata?.validDate);
 };
 
 export interface ForecastGradeState {

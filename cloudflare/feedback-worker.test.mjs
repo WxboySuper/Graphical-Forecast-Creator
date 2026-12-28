@@ -4,6 +4,7 @@ import worker from './feedback-worker.mjs';
 import { handleAdmin } from './feedback/admin.mjs';
 import { LIMITS, MAX_BODY_BYTES } from './feedback/store.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
+import { clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
 
 const project = 'gfc-test';
 const accessDomain = 'test.cloudflareaccess.com';
@@ -1169,4 +1170,14 @@ test('a status update rejected for its payload is not retried as a new thread', 
   await Promise.all(waits);
   assert.equal(attempts, 1);
   assert.equal(db.rows[0].discord_thread_id, '222222222222222222');
+});
+
+test('a signed-in Clerk session can submit feedback, and an unknown Clerk key cannot', async () => {
+  const key = await clerkSigningKey();
+  const { env, ctx } = harness({ env: clerkEnv(key.publicPem) });
+  const accepted = await post(env, ctx, { auth: await clerkSessionToken({}, key) });
+  assert.equal(accepted.status, 201);
+  const other = await clerkSigningKey();
+  const rejected = await post(env, ctx, { auth: await clerkSessionToken({}, other) });
+  assert.equal(rejected.status, 401);
 });

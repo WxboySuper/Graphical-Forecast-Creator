@@ -7,8 +7,29 @@ const serverDirectory = __dirname;
 const repoRoot = path.join(serverDirectory, '..');
 const securityHeaders = fs.readFileSync(path.join(serverDirectory, 'gfc-security-headers.conf'), 'utf8');
 const staticHeaders = fs.readFileSync(path.join(repoRoot, 'public', '_headers'), 'utf8');
+const populationClient = fs.readFileSync(path.join(repoRoot, 'src', 'utils', 'worldpop', 'client.ts'), 'utf8');
 
 const GOOGLE_SIGN_IN_SCRIPT_HOST = 'https://apis.google.com';
+
+test('production app CSPs allow the host used by the WorldPop client', async () => {
+  const { extractContentSecurityPolicy } = await import('./lib/csp-script-src.mjs');
+  const apiBaseUrlMatch = populationClient.match(/WORLDPOP_API_BASE_URL\s*=\s*['"]([^'"]+)['"]/);
+  assert.ok(apiBaseUrlMatch, 'WorldPop API base URL should be declared in the client');
+  const worldPopApiOrigin = new URL(apiBaseUrlMatch[1]).origin;
+
+  for (const [name, source] of [
+    ['public/_headers', staticHeaders],
+    ['server/gfc-security-headers.conf', securityHeaders],
+  ]) {
+    const policy = extractContentSecurityPolicy(source);
+    const connectSrcMatch = policy.match(/(?:^|;)\s*connect-src\s+([^;]+)/);
+    assert.ok(connectSrcMatch, `${name} should define connect-src`);
+    assert.ok(
+      connectSrcMatch[1].trim().split(/\s+/).includes(worldPopApiOrigin),
+      `${name} connect-src should allow ${worldPopApiOrigin}`,
+    );
+  }
+});
 
 test('public/_headers allows Firebase Google Sign-In scripts in script-src', async () => {
   const { extractContentSecurityPolicy, scriptSrcAllowsSource } = await import('./lib/csp-script-src.mjs');

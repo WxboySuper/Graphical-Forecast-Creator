@@ -1709,3 +1709,32 @@ body.dark-mode .home-concept-page button.home-concept-link * {
     margin-top: 1.75rem;
     font-size: 0.92rem;
 }
+
+.home-concept-disclosure {
+    width: 100%;
+    margin: 1.25rem 0 0;
+    padding: 0 1rem 1.25rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.home-concept-disclosure svg {
+    display: inline;
+    width: 0.95rem;
+    height: 0.95rem;
+    margin: 0 0.35rem -0.12rem 0;
+    vertical-align: baseline;
+    color: var(--button-bg);
+}
+
+.home-concept-disclosure a {
+    color: var(--button-bg);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.home-concept-disclosure a:hover {
+    text-decoration: underline;
+}

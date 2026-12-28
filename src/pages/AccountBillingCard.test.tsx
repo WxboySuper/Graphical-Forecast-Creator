@@ -65,6 +65,38 @@ describe('AccountBillingCard checkout', () => {
   });
 });
 
+describe('AccountBillingCard while entitlement loads', () => {
+  it('shows a loading plan label and no Free plan claim, upgrade, or trial buttons', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      entitlementStatus: 'loading',
+      premiumTrialEnabled: true,
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText('Free Plan')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading plan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /upgrade/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /start/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('$0')).not.toBeInTheDocument();
+  });
+
+  it('shows the Free plan and upgrade buttons once entitlement has loaded', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      entitlementStatus: 'free',
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('Free Plan')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /upgrade annual/i })).toBeEnabled();
+  });
+});
+
 describe('AccountBillingCard cancellation', () => {
   it('shows the plan as canceling and the date access ends', () => {
     mockUseEntitlement.mockReturnValue({

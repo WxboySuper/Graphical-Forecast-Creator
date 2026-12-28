@@ -89,7 +89,10 @@ import {
   syncMapViewFromOpenLayers,
   syncOpenLayersViewFromState,
 } from "./openLayersForecastViewSync";
-import { registerForecastEditInteractions } from "./openLayersForecastEditInteractions";
+import {
+  registerForecastEditInteractions,
+  type ForecastEditInteractions,
+} from "./openLayersForecastEditInteractions";
 import {
   createForecastDeleteInteraction,
   setForecastDeleteMode,
@@ -144,7 +147,10 @@ const OpenLayersForecastMap = ({
       activeCustomCategory,
       currentMapView,
       currentDay,
+      cycleDate,
+      cycleGeneration,
       outlooks,
+      customLayers,
       outlookOpacity,
       baseMapStyle,
       ghostOutlooks,
@@ -185,6 +191,8 @@ const OpenLayersForecastMap = ({
     const outlookTrimAutoOnDrawRef = useRef(outlookTrimAutoOnDraw);
     const outlookTrimPreviewOnlyRef = useRef(outlookTrimPreviewOnly);
       const currentDayRef = useRef<DayType>(currentDay);
+      const cycleDateRef = useRef(cycleDate);
+      const cycleGenerationRef = useRef(cycleGeneration);
 
     useEffect(() => {
       outlookTrimStrategyRef.current = outlookTrimStrategy;
@@ -234,6 +242,8 @@ const OpenLayersForecastMap = ({
     useEffect(() => { customModeRef.current = customMode; }, [customMode]);
     useEffect(() => { drawingStateRef.current = drawingState; }, [drawingState]);
     useEffect(() => { currentDayRef.current = currentDay; }, [currentDay]);
+    useEffect(() => { cycleDateRef.current = cycleDate; }, [cycleDate]);
+    useEffect(() => { cycleGenerationRef.current = cycleGeneration; }, [cycleGeneration]);
     useEffect(() => { editBehaviorRef.current = editBehavior; }, [editBehavior]);
     useEffect(() => { stepDirectionRef.current = stepDirection; }, [stepDirection]);
 
@@ -257,6 +267,21 @@ const OpenLayersForecastMap = ({
     useEffect(() => {
       activeCustomCategoryRef.current = activeCustomCategory;
     }, [activeCustomCategory]);
+
+    // OpenLayers Modify indexes a feature for editing only when the feature is added
+    // or changes, so switching tier/category must rebuild the edit interactions.
+    useEffect(() => {
+      const editInteractions = editInteractionsRef.current;
+      if (!editInteractions) return;
+      editInteractions.refreshFilters();
+      modifyRef.current = editInteractions.modify;
+      catModifyRef.current = editInteractions.catModify;
+    }, [
+      customMode,
+      activeCustomCategory?.id,
+      drawingState.activeOutlookType,
+      drawingState.activeProbability,
+    ]);
 
     useEffect(() => {
       currentMapViewRef.current = currentMapView;
@@ -287,6 +312,7 @@ const OpenLayersForecastMap = ({
     const trimPreviewLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
     const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
     const drawRef = useRef<Draw | null>(null);
+    const editInteractionsRef = useRef<ForecastEditInteractions | null>(null);
     const modifyRef = useRef<Modify | null>(null);
     const catModifyRef = useRef<Modify | null>(null);
     const snapRef = useRef<Snap | null>(null);
@@ -470,8 +496,7 @@ const OpenLayersForecastMap = ({
         });
       });
 
-      const { modify, catModify, snap, catSnap, ghostSnap } =
-        registerForecastEditInteractions({
+      const editInteractions = registerForecastEditInteractions({
           map,
           vectorSource: vectorSourceRef.current,
           catSource: catSourceRef.current,
@@ -483,16 +508,19 @@ const OpenLayersForecastMap = ({
           onModifyEnd: (features, isCategorical) => {
             handleModifiedFeatures(features, isCategorical, {
               currentDay: currentDayRef.current,
+              cycleDate: cycleDateRef.current,
+              cycleGeneration: cycleGenerationRef.current,
               dispatch,
               trimStoredOutlookFeature,
             });
           },
         });
-      modifyRef.current = modify;
-      catModifyRef.current = catModify;
-      snapRef.current = snap;
-      catSnapRef.current = catSnap;
-      ghostSnapRef.current = ghostSnap;
+      editInteractionsRef.current = editInteractions;
+      modifyRef.current = editInteractions.modify;
+      catModifyRef.current = editInteractions.catModify;
+      snapRef.current = editInteractions.snap;
+      catSnapRef.current = editInteractions.catSnap;
+      ghostSnapRef.current = editInteractions.ghostSnap;
 
       // Limit delete picking to editable outlook layers so top overlays (state outlines/labels)
       // do not intercept clicks and prevent polygon deletion.
@@ -510,6 +538,7 @@ const OpenLayersForecastMap = ({
         if (resizeObserver) {
           resizeObserver.disconnect();
         }
+        editInteractionsRef.current = null;
         if (drawRef.current) {
           removeDrawInteraction(map, drawRef.current);
           drawRef.current = null;
@@ -764,6 +793,8 @@ const OpenLayersForecastMap = ({
       draw.on("drawend", (event) => {
         handleForecastDrawEnd(event, {
           currentDay: currentDayRef.current,
+          cycleDate: cycleDateRef.current,
+          cycleGeneration: cycleGenerationRef.current,
           activeOutlookType: drawingState.activeOutlookType,
           activeProbability: drawingState.activeProbability,
           isSignificant: drawingState.isSignificant,
@@ -1001,6 +1032,7 @@ const OpenLayersForecastMap = ({
             outlooks,
             landMask,
             outlookTrimStrategy,
+            { customLayers },
           );
           syncTrimPreviewSource(trimPreviewSourceRef.current, previewFeatures);
         })
@@ -1011,7 +1043,7 @@ const OpenLayersForecastMap = ({
       return () => { // skipcq: JS-0045 -- React effects return this cleanup function intentionally.
         cancelled = true;
       };
-    }, [outlookTrimPreviewOnly, outlookTrimStrategy, outlooks]);
+    }, [customLayers, outlookTrimPreviewOnly, outlookTrimStrategy, outlooks]);
 
     // Handlers for toolbar buttons to switch interaction modes and toggle style picker.
     const handleSetModePan = () => {

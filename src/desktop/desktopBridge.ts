@@ -34,6 +34,25 @@ export const getDesktopBridge = (): GfcDesktopBridge | null =>
 export const isDesktopApp = (): boolean => getDesktopBridge() !== null;
 
 /**
+ * Platform label for usage events and error tags. `web` is the browser; the desktop values come from
+ * the Electron `process.platform` the preload reports. Unknown desktop platforms get `desktop-other`.
+ */
+export type ClientPlatform = 'web' | 'desktop-windows' | 'desktop-linux' | 'desktop-mac' | 'desktop-other';
+
+const DESKTOP_PLATFORM_LABELS = new Map<string, ClientPlatform>([
+  ['win32', 'desktop-windows'],
+  ['linux', 'desktop-linux'],
+  ['darwin', 'desktop-mac'],
+]);
+
+/** Returns the client platform label, or `web` when the desktop bridge is absent. */
+export const getClientPlatform = (): ClientPlatform => {
+  const bridge = getDesktopBridge();
+  if (!bridge) return 'web';
+  return DESKTOP_PLATFORM_LABELS.get(bridge.platform) ?? 'desktop-other';
+};
+
+/**
  * Asks the forecast workspace to open the import dialog. The request waits until a forecast page is
  * listening, so Ctrl+O from another page can navigate there first. Returns false when no editor that
  * can import is on screen, which means the caller has to open one.

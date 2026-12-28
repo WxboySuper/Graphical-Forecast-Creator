@@ -11,6 +11,7 @@ import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
 import { captureBetaWorkerError, captureBetaWorkerRequest, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { betaApiRouteTags } from './beta-worker-route-tags.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { serveGuardedAsset } from './asset-guard.mjs';
@@ -610,6 +611,7 @@ const CLOUD_CYCLE_WORKSPACE_SQL = `COALESCE(json_extract(metadata_json, '$.works
 
 // An update-only save (data.updateOnly) must match an existing row in the same workspace.
 // A new save counts only against its own workspace's cap; an existing cycle cannot move workspaces.
+// Migrated rows (migration_import = 1) count toward the cap too; only the snapshot import itself bypasses it.
 async function writeCloudCycle(env, user, data) {
   const now = new Date().toISOString();
   const workspaceId = getCloudCycleWorkspace(data.metadata);
@@ -618,7 +620,7 @@ async function writeCloudCycle(env, user, data) {
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ? AND ${CLOUD_CYCLE_WORKSPACE_SQL} = ?)
         OR (? = 0 AND NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-          AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0 AND ${CLOUD_CYCLE_WORKSPACE_SQL} = ?) < ?)
+          AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND ${CLOUD_CYCLE_WORKSPACE_SQL} = ?) < ?)
       ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
         metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
         payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`)
@@ -2169,7 +2171,8 @@ export default {
     const response = await handleBetaApiRequest(request, env, url, ctx);
     const durationMs = Math.round((performance.now() - started) * 100) / 100;
     try {
-      const reporting = Promise.resolve(captureBetaWorkerRequest(env, response.status, durationMs)).catch(() => false);
+      const routeTags = betaApiRouteTags(request.method, url.pathname);
+      const reporting = Promise.resolve(captureBetaWorkerRequest(env, response.status, durationMs, routeTags)).catch(() => false);
       if (typeof ctx?.waitUntil === 'function') {
         try { ctx.waitUntil(reporting); } catch { reporting.catch(() => {}); }
       } else reporting.catch(() => {});

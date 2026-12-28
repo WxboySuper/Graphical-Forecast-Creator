@@ -1,4 +1,5 @@
 import {
+  getClientPlatform,
   isDesktopApp,
   requestDesktopImport,
   subscribeDesktopImport,
@@ -56,5 +57,29 @@ describe('desktopBridge', () => {
     unsubscribe();
     requestDesktopImport(null);
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('getClientPlatform', () => {
+  afterEach(() => {
+    delete window.gfcDesktop;
+  });
+
+  it('reports web in the browser', () => {
+    expect(getClientPlatform()).toBe('web');
+  });
+
+  it('maps each desktop platform to its usage and Sentry label', () => {
+    window.gfcDesktop = { ...bridge(), platform: 'win32' };
+    expect(getClientPlatform()).toBe('desktop-windows');
+    window.gfcDesktop = { ...bridge(), platform: 'linux' };
+    expect(getClientPlatform()).toBe('desktop-linux');
+    window.gfcDesktop = { ...bridge(), platform: 'darwin' };
+    expect(getClientPlatform()).toBe('desktop-mac');
+  });
+
+  it('labels an unrecognised desktop platform as desktop-other, never as web', () => {
+    window.gfcDesktop = { ...bridge(), platform: 'toString' };
+    expect(getClientPlatform()).toBe('desktop-other');
   });
 });

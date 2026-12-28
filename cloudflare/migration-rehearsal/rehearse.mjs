@@ -654,15 +654,16 @@ async function runQuotaProbes({ env, people, privateKey }) {
     return person;
   };
   const token = (person) => createRehearsalToken(person.clerkId, privateKey, `probe-${person.clerkId}`);
-  // Tighten to [409] once #1910 is resolved.
-  const allowedStatuses = [200, 409];
-  const addProbe = (name, status, schemaExpectation) => probes.push({
+  // Cloud cycles are pinned to the documented 409 (#2537). Custom products and
+  // workflow records still accept 200 until #1910 resolves them, so they keep
+  // the wider allowance.
+  const addProbe = (name, status, schemaExpectation, allowedStatuses = [200, 409]) => probes.push({
     name,
     status,
     allowedStatuses,
     pass: allowedStatuses.includes(status),
     documentedStatus: 409,
-    documentedExpectation: 'docs/research/beta-clerk-auth-migration.md says additional creates stay blocked until the account is below quota (409); see #1910',
+    documentedExpectation: 'docs/research/beta-clerk-auth-migration.md says additional creates stay blocked until the account is below quota (409)',
     schemaExpectation,
     divergentFromDocumented: status !== 409,
   });
@@ -681,7 +682,8 @@ async function runQuotaProbes({ env, people, privateKey }) {
   addProbe(
     'create a new cloud cycle on an account with 101 migrated cycles (new-account limit is 100)',
     response.status,
-    'migration_import rows do not consume the new-write quota, so the create succeeds (200) and the account reaches 102 cycles',
+    'migrated cycles count toward the new-write quota (#2537), so the create is refused (409) and the account stays at 101 cycles',
+    [409],
   );
 
   const productsPerson = byCohort('products-20');
