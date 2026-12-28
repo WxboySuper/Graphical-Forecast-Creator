@@ -1,0 +1,21 @@
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_145ce2d67b2d8e::t_af71bdf1d4d63e 127-128
+src/components/Winter/winterPlaceNames.ts
+  s_145ce2d67b2d8e::t_af71bdf1d4d63e 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "99f69f51e1ba4c9316635cdda3cac72e81da0d8f",
+  "prompts": {},
+  "sessions": {
+    "s_145ce2d67b2d8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de35025f-f966-4a6f-b28f-564cb4afadfe",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
