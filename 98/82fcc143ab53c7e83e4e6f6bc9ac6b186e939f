@@ -1,0 +1,52 @@
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_c00a42e5217e6c::t_1d4a5df951688a 650-740
+  s_c00a42e5217e6c::t_246b499c788cbf 741-742
+src/components/Winter/sidebar/WinterRail.tsx
+  s_c00a42e5217e6c::t_e0712fb0827728 9,31-32,34-35,55-56,58-59,103-104,131-132
+CHANGELOG.md
+  s_c00a42e5217e6c::t_d1bdb0b64fe13e 38
+cloudflare/telemetry/admin-page.mjs
+  s_c00a42e5217e6c::t_fdbde5276d6cb3 65
+cloudflare/telemetry/events.mjs
+  s_c00a42e5217e6c::t_fdbde5276d6cb3 10
+src/lib/telemetry/events.ts
+  s_c00a42e5217e6c::t_fdbde5276d6cb3 11
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_c00a42e5217e6c::t_344bfcc27b551a 218-248
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_c00a42e5217e6c::t_be6acde64ad501 3,6-9,24-25,28-69,77-78,81,87,89,95-119,126,130-151,172,208-219,221,252-253
+src/components/Winter/core/useWinterWorkspaceActions.ts
+  s_c00a42e5217e6c::t_c94b1e08ffd451 18-26,157,181-210,215-224
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_c00a42e5217e6c::t_e0712fb0827728 168-169,171-172
+cloudflare/telemetry-worker.test.mjs
+  s_c00a42e5217e6c::t_fdbde5276d6cb3 336-338
+src/lib/telemetry/index.test.ts
+  s_c00a42e5217e6c::t_fdbde5276d6cb3 43-46
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_c00a42e5217e6c::t_e0712fb0827728 127,134-135
+src/components/Winter/sidebar/panels/TimelinePanel.tsx
+  s_c00a42e5217e6c::t_88b682122e99ee 3,5,17-18,22-37,39,50-77,81,86-89,101,128,136,159-160
+cloudflare/telemetry/admin-page.test.mjs
+  s_c00a42e5217e6c::t_fdbde5276d6cb3 13-16
+docs/workflow-analytics.md
+  s_c00a42e5217e6c::t_fdbde5276d6cb3 7
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_c00a42e5217e6c::t_e0712fb0827728 7,125-126,139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9882fcc143ab53c7e83e4e6f6bc9ac6b186e939f",
+  "prompts": {},
+  "sessions": {
+    "s_c00a42e5217e6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aadba177-ff8d-462a-951b-acf2b57c6c37",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
