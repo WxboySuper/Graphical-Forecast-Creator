@@ -443,7 +443,7 @@
   .account-dash-totals { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 /* The global dark link color would otherwise make filled link buttons blue on blue. */
-.dark-mode .account-dash a.bg-primary { color: hsl(var(--primary-foreground)); }
+.dark-mode .account-dash a.bg-primary { color: var(--button-text); }
 
 /* Six-month activity grid: columns are weeks, squares are days, sized to fit a 390px phone without overflow. */
 .account-activity .account-activity__scroll { overflow-x: auto; }
