@@ -186,6 +186,36 @@ test('production HTTP contracts', async t => {
       await only('DELETE', path);
       await only('GET', path, undefined, 404);
     });
+    await t.test('payload boundary: exactly 750000 bytes saves and one byte more is refused on both backends', async () => {
+      entitlement({ premiumActive: true });
+      const id = 'boundary-exact';
+      const exact = { ...cycle, id, metadata: clientCycleMetadata({ id }), payloadJson: ' '.repeat(749998) + '{}' };
+      assert.equal(new TextEncoder().encode(exact.payloadJson).length, 750000);
+      const saved = { success: true, data: id };
+      assert.deepEqual(await post('cloud-cycles', exact), [saved, saved]);
+      const over = { ...exact, id: 'boundary-over', metadata: clientCycleMetadata({ id: 'boundary-over' }), payloadJson: ' '.repeat(749999) + '{}' };
+      await post('cloud-cycles', over, 400);
+      // Remove the rows so the quota subtest below starts from the same count on both backends.
+      db.rows.delete('cloudCycles/' + id);
+      env.DB.cloudCycles.delete(uid + ':' + id);
+    });
+    await t.test('lapsed premium: Worker keeps reads and deletes and refuses rename', async () => {
+      const id = 'lapse-cycle';
+      const path = 'cloud-cycles/' + id;
+      entitlement({ premiumActive: true });
+      await post('cloud-cycles', { ...cycle, id, metadata: clientCycleMetadata({ id }) });
+      entitlement({ premiumActive: false });
+      // The VPS has no cloud-cycle read or rename route (Firestore rules serve those), so only the Worker is checked here.
+      const listed = await only('GET', 'cloud-cycles');
+      assert.ok(listed.cycles.some((row) => row.id === id), 'lapsed account still lists its cycle');
+      assert.equal((await only('GET', path)).cycle.id, id, 'lapsed account still loads its cycle');
+      const refused = await only('PATCH', path, { label: 'Renamed while lapsed' }, 403);
+      assert.equal(refused.error, 'Premium cloud storage is required.');
+      assert.equal((await only('GET', path)).cycle.label, cycle.label, 'the refused rename changed nothing');
+      assert.deepEqual(await only('DELETE', path), { success: true }, 'lapsed account can still delete');
+      await only('GET', path, undefined, 404);
+      db.rows.delete('cloudCycles/' + id);
+    });
     await t.test('the hundredth severe cycle fits and the next one conflicts', async () => {
       entitlement({ premiumActive: true });
       db.rows.delete('cloudCycles/' + cycle.id);
