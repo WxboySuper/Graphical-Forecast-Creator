@@ -10,7 +10,7 @@ const toPem = (label, der) => {
 
 export const CLERK_ISSUER = 'https://clerk.clerk-test.example';
 export const CLERK_KID = 'ins_clerk_test_key';
-/** Header category Clerk stamps on session tokens; @clerk/backend rejects tokens without it. */
+/** Header category Clerk stamps on session tokens. */
 export const CLERK_SESSION_CATEGORY = 'cl_B7d4PD111AAA';
 
 /** Generates a fresh RS256 key pair and its PEM SPKI public key, as shown in the Clerk dashboard. */

@@ -1,5 +1,3 @@
-import { verifyToken as verifyClerkJwt } from '@clerk/backend';
-
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 /** Tolerated clock skew between Google's token issuer and the Worker. */
 const CLOCK_LEEWAY_SECONDS = 60;
@@ -156,16 +154,55 @@ function clerkSettings(env) {
   return settings.jwtKeys.length && settings.issuers.length && settings.parties.length ? settings : null;
 }
 
+/** Header category Clerk stamps on session tokens. Other categories (JWT templates, machine tokens) are not sign-in tokens. */
+const CLERK_SESSION_CATEGORY = 'cl_B7d4PD111AAA';
+
+/** Imports a PEM SPKI RSA public key for RS256 verification. */
+const importPemPublicKey = (pem) => crypto.subtle.importKey(
+  'spki',
+  base64UrlToBytes(pem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '')),
+  { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+  false,
+  ['verify'],
+);
+
+/** True when any configured key verifies the signature. A key that fails to import simply never matches. */
+async function signedByConfiguredKey(parts, pems) {
+  const input = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+  const signature = base64UrlToBytes(parts[2]);
+  for (const pem of pems) {
+    try {
+      if (await crypto.subtle.verify('RSASSA-PKCS1-v1_5', await importPemPublicKey(pem), signature, input)) return true;
+    } catch {
+      // Not this key; try the next one.
+    }
+  }
+  return false;
+}
+
+/** Clerk's session checks: pinned issuer, authorized frontend origin, subject, and the time window. */
+function clerkClaimsAreValid(header, claims, settings, now) {
+  return header.alg === 'RS256'
+    && (header.cat === undefined || header.cat === CLERK_SESSION_CATEGORY)
+    && settings.issuers.includes(claims.iss)
+    && settings.parties.includes(claims.azp)
+    && typeof claims.sub === 'string' && claims.sub.length > 0
+    && Number.isFinite(claims.exp) && claims.exp + CLOCK_LEEWAY_SECONDS > now
+    && (claims.nbf === undefined || claims.nbf - CLOCK_LEEWAY_SECONDS <= now)
+    && (claims.iat === undefined || claims.iat - CLOCK_LEEWAY_SECONDS <= now);
+}
+
 /**
- * Verifies a Clerk session token with the instance's public key (networkless), pinned to the configured issuers and
- * authorized frontend origins. Returns null when Clerk is not configured or the token is not a valid Clerk session.
+ * Verifies a Clerk session token against the instance's public key(s), with no network call. Returns the claims, or
+ * null when Clerk is not configured or the token is not a valid Clerk session. Uses the real clock, as Clerk's SDK does.
  */
 async function verifyClerkSession(token, env) {
   const settings = clerkSettings(env);
   if (!settings) return null;
   try {
-    const claims = await verifyClerkJwt(token, { jwtKey: settings.jwtKeys, issuer: settings.issuers, authorizedParties: settings.parties });
-    return typeof claims?.sub === 'string' && claims.sub.length > 0 ? claims : null;
+    const parsed = parseToken(token);
+    if (!parsed || !clerkClaimsAreValid(parsed.header, parsed.claims, settings, Math.floor(Date.now() / 1000))) return null;
+    return (await signedByConfiguredKey(parsed.parts, settings.jwtKeys)) ? parsed.claims : null;
   } catch {
     return null;
   }
