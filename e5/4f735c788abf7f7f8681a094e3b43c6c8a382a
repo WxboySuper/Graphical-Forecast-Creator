@@ -1,0 +1,21 @@
+cloudflare/wrangler.feedback.jsonc
+  s_df1fc77acdf9da::t_3a12cab047c4fb 13-14
+cloudflare/wrangler.telemetry.jsonc
+  s_df1fc77acdf9da::t_5acb1982c57a0b 16-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e54f735c788abf7f7f8681a094e3b43c6c8a382a",
+  "prompts": {},
+  "sessions": {
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
