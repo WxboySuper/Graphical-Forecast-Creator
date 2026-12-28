@@ -5,7 +5,12 @@ import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemet
 import { withPing } from './discord-ping.mjs';
 import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
+<<<<<<< HEAD
 import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
+=======
+import { clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
+import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
+>>>>>>> 97159c09 (Merge pull request #2548 from WxboySuper/fix/clerk-feedback-telemetry-auth)
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
 
@@ -822,4 +827,22 @@ test('a digest 400 about something other than forum fields is not retried', asyn
   const errors = await captureErrors(() => worker.scheduled({ cron: '0 13 * * *' }, env));
   assert.equal(attempts, 1);
   assert.deepStrictEqual(errors, [['Telemetry Discord digest failed', 'Discord webhook returned 400']]);
+});
+
+test('a signed-in Clerk session pings the active counter from an authorized app origin', async () => {
+  const key = await clerkSigningKey();
+  const env = Object.assign(activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com'), clerkEnv(key.publicPem));
+  const response = await post('/v1/active', { env, headers: { origin: 'https://app.gfcweather.com', authorization: `Bearer ${await clerkSessionToken({}, key)}` } });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://app.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('active|2026-11-17'), 1);
+});
+
+test('a Clerk session signed by an unknown key does not reach the active counter', async () => {
+  const trusted = await clerkSigningKey();
+  const env = Object.assign(activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com'), clerkEnv(trusted.publicPem));
+  const attacker = await clerkSigningKey();
+  const response = await post('/v1/active', { env, headers: { origin: 'https://app.gfcweather.com', authorization: `Bearer ${await clerkSessionToken({}, attacker)}` } });
+  assert.equal(response.status, 401);
+  assert.equal(env.TELEMETRY_DB.counts.get('active|2026-11-17'), undefined);
 });
