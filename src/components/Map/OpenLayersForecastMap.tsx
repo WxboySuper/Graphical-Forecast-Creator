@@ -98,6 +98,24 @@ import { buildTrimmedOutlookPreviewFeatures } from "../../utils/outlookPolygonMa
 import { matchesPrecisionEditTier, PAN_MODE_VERTEX_EDIT_HELP } from "./precisionPolygonEditing";
 import { syncTrimPreviewSource, syncTstmPreviewSource } from "./openLayersForecastPreviews";
 import { handleForecastMapClick } from "./openLayersForecastClickHandlers";
+<<<<<<< HEAD
+=======
+import { handleModifiedFeatures } from "./openLayersForecastFeatureHandlers";
+import { createForecastMapLayers } from "./openLayersForecastLayerSetup";
+import {
+  syncMapViewFromOpenLayers,
+  syncOpenLayersViewFromState,
+} from "./openLayersForecastViewSync";
+import {
+  registerForecastEditInteractions,
+  type ForecastEditInteractions,
+} from "./openLayersForecastEditInteractions";
+import {
+  createForecastDeleteInteraction,
+  setForecastDeleteMode,
+} from "./openLayersForecastDeleteInteraction";
+import { handleForecastDrawEnd } from "./openLayersForecastDrawHandlers";
+>>>>>>> 0e6b2775 (Merge pull request #2576 from WxboySuper/fix/2561-polygon-drag-stale-modify-filter)
 import { getCustomStyleSignature, removeDrawInteraction } from "./openLayersForecastUtilityHelpers";
 import { handleForecastDrawEnd } from "./openLayersForecastDrawHandlers";
 export { getCustomStyleSignature, removeDrawInteraction };
@@ -235,6 +253,21 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       activeCustomCategoryRef.current = activeCustomCategory;
     }, [activeCustomCategory]);
 
+    // OpenLayers Modify indexes a feature for editing only when the feature is added
+    // or changes, so switching tier/category must rebuild the edit interactions.
+    useEffect(() => {
+      const editInteractions = editInteractionsRef.current;
+      if (!editInteractions) return;
+      editInteractions.refreshFilters();
+      modifyRef.current = editInteractions.modify;
+      catModifyRef.current = editInteractions.catModify;
+    }, [
+      customMode,
+      activeCustomCategory?.id,
+      drawingState.activeOutlookType,
+      drawingState.activeProbability,
+    ]);
+
     useEffect(() => {
       currentMapViewRef.current = currentMapView;
     }, [currentMapView]);
@@ -264,6 +297,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
     const trimPreviewLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
     const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
     const drawRef = useRef<Draw | null>(null);
+    const editInteractionsRef = useRef<ForecastEditInteractions | null>(null);
     const modifyRef = useRef<Modify | null>(null);
     const catModifyRef = useRef<Modify | null>(null);
     const snapRef = useRef<Snap | null>(null);
@@ -543,6 +577,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
         });
       });
 
+<<<<<<< HEAD
       const modify = new Modify({
         source: vectorSourceRef.current,
         filter: (feature) => {
@@ -610,6 +645,31 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       const ghostSnap = new Snap({ source: ghostSourceRef.current });
       map.addInteraction(ghostSnap);
       ghostSnapRef.current = ghostSnap;
+=======
+      const editInteractions = registerForecastEditInteractions({
+          map,
+          vectorSource: vectorSourceRef.current,
+          catSource: catSourceRef.current,
+          ghostSource: ghostSourceRef.current,
+          isCustomMode: () => customModeRef.current,
+          activeCustomCategoryId: () => activeCustomCategoryRef.current?.id,
+          activeOutlookType: () => activeOutlookTypeRef.current,
+          activeProbability: () => activeProbabilityRef.current,
+          onModifyEnd: (features, isCategorical) => {
+            handleModifiedFeatures(features, isCategorical, {
+              currentDay: currentDayRef.current,
+              dispatch,
+              trimStoredOutlookFeature,
+            });
+          },
+        });
+      editInteractionsRef.current = editInteractions;
+      modifyRef.current = editInteractions.modify;
+      catModifyRef.current = editInteractions.catModify;
+      snapRef.current = editInteractions.snap;
+      catSnapRef.current = editInteractions.catSnap;
+      ghostSnapRef.current = editInteractions.ghostSnap;
+>>>>>>> 0e6b2775 (Merge pull request #2576 from WxboySuper/fix/2561-polygon-drag-stale-modify-filter)
 
       // Limit delete picking to editable outlook layers so top overlays (state outlines/labels)
       // do not intercept clicks and prevent polygon deletion.
@@ -668,6 +728,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
         if (resizeObserver) {
           resizeObserver.disconnect();
         }
+        editInteractionsRef.current = null;
         if (drawRef.current) {
           removeDrawInteraction(map, drawRef.current);
           drawRef.current = null;
