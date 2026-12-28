@@ -1,0 +1,111 @@
+CHANGELOG.md
+  s_5ff03f78dc00a1::t_3e8b5b599a3f67 27,40,70-71
+cloudflare/telemetry-worker.test.mjs
+  s_5ff03f78dc00a1::t_4a09fc261bd6b2 336-338,344
+cloudflare/telemetry/admin-page.mjs
+  s_5ff03f78dc00a1::t_163a1e00bb66c1 65
+cloudflare/telemetry/admin-page.test.mjs
+  s_5ff03f78dc00a1::t_0e0aea2de35f65 13-16
+cloudflare/telemetry/events.mjs
+  s_5ff03f78dc00a1::t_505fb526cd7dbd 10,15
+docs/architecture/precision-polygon-editing-624.md
+  s_5ff03f78dc00a1::t_f6a0d0b06d0de3 18
+docs/workflow-analytics.md
+  s_5ff03f78dc00a1::t_173175cfad4d8d 7
+src/components/Map/OpenLayersForecastMap.tsx
+  s_5ff03f78dc00a1::t_8058ddbccd64f4 92-95,264-278,308,492,509-514,532
+src/components/Map/openLayersForecastEditInteractions.test.ts
+  s_5ff03f78dc00a1::t_0c9f83af4d4c11 6-7,231-306
+src/components/Map/openLayersForecastEditInteractions.ts
+  s_5ff03f78dc00a1::t_cbe54fe2e805d2 22-27,62-84,108-112,114-123,125-126,130-131,136-149
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_5ff03f78dc00a1::t_439c796979083b 7,125-128,141
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_5ff03f78dc00a1::t_d0abe061028e63 6,218-255
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_5ff03f78dc00a1::t_d10809c24b4c3e 124,127,134-135
+src/components/Winter/core/useWinterForecast.test.ts
+  s_5ff03f78dc00a1::t_e5f44e29385d44 11,770,779-784,794-861
+src/components/Winter/core/useWinterForecast.ts
+  s_5ff03f78dc00a1::t_c9c491d43c7408 13,24,107-134,138-144,340-341,432,434,444,446
+src/components/Winter/core/useWinterWorkspaceActions.ts
+  s_5ff03f78dc00a1::t_7188bc704055bc 18,177-182,234
+src/components/Winter/core/winterReduxModel.ts
+  s_5ff03f78dc00a1::t_4754dec54dbcee 70-76,85
+src/components/Winter/sidebar/WinterRail.tsx
+  s_5ff03f78dc00a1::t_0fb9d787445c38 9,31-32,34-35,46,56-57,59-60,98,100,106-107,132,135-136
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_5ff03f78dc00a1::t_356b03233297d3 650-759
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_5ff03f78dc00a1::t_1e8fa1966457d4 168-169,171-172
+src/components/Winter/sidebar/panels/TimelinePanel.tsx
+  s_5ff03f78dc00a1::t_55f24e724d3814 3,5,17-18,22-37,39,50-77,81,86-89,101,128,136,159-160
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_5ff03f78dc00a1::t_86675d0fc22f77 2-3,5-9,24-25,28-69,77-78,80-95,98-108,129,165-185
+src/lib/telemetry/events.ts
+  s_5ff03f78dc00a1::t_90b593c423eb92 11,16
+src/lib/telemetry/index.test.ts
+  s_5ff03f78dc00a1::t_e50aa53f6bd441 43-46,51
+src/pages/AccountDashboard.tsx
+  s_5ff03f78dc00a1::t_1a1fd0b9dd058c 12,17,19-21,24-34,80-99,101-118,121,131-156,165,173-178
+src/pages/AccountPage.css
+  s_5ff03f78dc00a1::t_54ca691876a031 447-475
+src/store/winterSlice.test.ts
+  s_5ff03f78dc00a1::t_13c58922bb2f34 106-132,204,215,217
+src/store/winterSlice.ts
+  s_5ff03f78dc00a1::t_0a6c631780b2ed 34-36,51-52,59-60,66-67,106-126,202-211,222-242,273
+e2e/polygon-edit-tier-switch.spec.ts
+  s_8feb83fa7fc57a::t_8a3b69a80a3fbd 1-162
+src/components/Winter/core/useWinterEntryActions.ts
+  s_8feb83fa7fc57a::t_978dbacd8acdc5 1-54
+src/components/Winter/core/winterReduxModel.test.ts
+  s_8feb83fa7fc57a::t_fbcc240b406997 1-24
+src/components/Winter/core/winterWindowEdits.test.ts
+  s_8feb83fa7fc57a::t_71372ddf8716df 1-84
+src/components/Winter/core/winterWindowEdits.ts
+  s_8feb83fa7fc57a::t_199eea22d163b7 1-72
+src/components/Winter/sidebar/panels/WindowForm.tsx
+  s_8feb83fa7fc57a::t_8c119bd6d8d23d 1-88
+src/pages/AccountActivityCard.test.tsx
+  s_8feb83fa7fc57a::t_12a4dd67e1a7c5 1-99
+src/pages/AccountActivityCard.tsx
+  s_8feb83fa7fc57a::t_e1a61ed4496d16 1-172
+src/pages/AccountDashboard.test.tsx
+  s_8feb83fa7fc57a::t_2817d334df0493 1-203
+src/pages/accountCloudSightings.test.ts
+  s_8feb83fa7fc57a::t_11a86811ec49a4 1-51
+src/pages/accountCloudSightings.ts
+  s_8feb83fa7fc57a::t_d3dd920b3a9ee8 1-64
+src/pages/accountForecastHistory.test.ts
+  s_8feb83fa7fc57a::t_ae1a1db4b9b430 1-166
+src/pages/accountForecastHistory.ts
+  s_8feb83fa7fc57a::t_98ffa716210aca 1-152
+src/pages/activityGridNavigation.test.ts
+  s_8feb83fa7fc57a::t_1395b8b2654f70 1-36
+src/pages/activityGridNavigation.ts
+  s_8feb83fa7fc57a::t_a005c152fa2117 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc299e1c0946974792a9bfb00265d90b3db51cfc",
+  "prompts": {},
+  "sessions": {
+    "s_5ff03f78dc00a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a35780b-30f0-4e5d-bb4e-b8559d6e84a0",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_8feb83fa7fc57a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b48f23de-1f40-471e-932b-3f6e85e6186d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
