@@ -1,0 +1,30 @@
+src/components/Winter/core/mapBox.ts
+  s_718fdd871c3d43::t_b341ad317b127d 24-28
+src/components/Winter/core/WinterMap.tsx
+  s_718fdd871c3d43::t_b341ad317b127d 17,66,117,119-121,127-129,136-143
+  s_718fdd871c3d43::t_2908f49801b959 130-135
+  s_718fdd871c3d43::t_db89be2528dd1d 144
+src/components/Winter/core/winterModel.test.ts
+  s_718fdd871c3d43::t_2908f49801b959 130
+src/components/Winter/core/WinterMap.test.tsx
+  s_718fdd871c3d43::t_b341ad317b127d 22
+  s_718fdd871c3d43::t_2908f49801b959 116-118
+src/components/Winter/core/winterModel.ts
+  s_718fdd871c3d43::t_b341ad317b127d 100-110,112-113,115,117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8279795101f3ad67656a98f016d68b9340eb2cc",
+  "prompts": {},
+  "sessions": {
+    "s_718fdd871c3d43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61bb8549-6eec-4104-8d2a-ab55a2016a6c",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
