@@ -1,0 +1,35 @@
+src/pages/accountForecastHistory.ts
+  s_3de0224e92a3a3::t_070559893c2b24 76-82
+  s_3de0224e92a3a3::t_9f960f319164e8 1-46,49-57,61-67,70-74,83-113
+  s_3de0224e92a3a3::t_53138a19bc26c8 47-48,58-60,68-69,75
+src/pages/AccountDashboard.tsx
+  s_3de0224e92a3a3::t_b4b38d1c521b8e 12,17,22-28,74-78,86,97-98,105-106,108,118-126,135,143-147
+src/pages/AccountActivityCard.tsx
+  s_3de0224e92a3a3::t_ad216377ee329e 1-129
+src/pages/accountForecastHistory.test.ts
+  s_3de0224e92a3a3::t_0cc25f7b953212 1-105
+src/pages/AccountDashboard.test.tsx
+  s_3de0224e92a3a3::t_ebffeffbb9982f 97-102
+src/pages/AccountActivityCard.test.tsx
+  s_3de0224e92a3a3::t_1b6d1a034e61b4 1-4,6-43,45-71,73-85
+  s_3de0224e92a3a3::t_070559893c2b24 5,72
+  s_3de0224e92a3a3::t_c3089c88c7dd7c 44
+src/pages/AccountPage.css
+  s_3de0224e92a3a3::t_3f2a7b4ed72333 447-475
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "795d3997e13ea0303316d9ca5faf1bede387bbe6",
+  "prompts": {},
+  "sessions": {
+    "s_3de0224e92a3a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026fc643-a228-4acd-bf26-ddbb497ab7a9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
