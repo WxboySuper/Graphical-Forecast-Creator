@@ -17,6 +17,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Desktop usage stats:** The optional Help improve GFC statistics now say whether an event came from the desktop app (Windows, Linux, or macOS) or the web, and count each desktop app launch. Errors reported from the desktop app carry the same platform tag.
 
 - **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
+- **Home in the desktop app:** Choosing Home now opens the home page. The app still starts in the forecast workspace.
 - **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
