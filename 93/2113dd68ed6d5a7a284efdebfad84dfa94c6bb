@@ -1,0 +1,19 @@
+e2e/polygon-edit-tier-switch.spec.ts
+  s_c00a42e5217e6c::t_7f7ce0c3e9a754 133-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "932113dd68ed6d5a7a284efdebfad84dfa94c6bb",
+  "prompts": {},
+  "sessions": {
+    "s_c00a42e5217e6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aadba177-ff8d-462a-951b-acf2b57c6c37",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
