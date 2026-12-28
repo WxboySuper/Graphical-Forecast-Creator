@@ -161,9 +161,6 @@ function firstStripeLookup(database, sql, params) {
 }
 
 function firstRecordCounts(database, sql, params) {
-  if (sql.startsWith('SELECT COUNT(*) AS count FROM cloud_cycles')) {
-    return { count: [...database.cloudCycles.values()].filter((row) => row.user_id === params[0] && row.migration_import !== 1).length };
-  }
   if (sql.startsWith('SELECT COUNT(*) AS count FROM workflow_awareness')) {
     return { count: [...database.workflowAwareness.values()].filter((row) => row.user_id === params[0] && row.migration_import !== 1).length };
   }

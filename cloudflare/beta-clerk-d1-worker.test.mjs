@@ -895,9 +895,9 @@ async function createD1SQLite() {
   sqlite.exec(deletedBillingMigration);
   sqlite.exec(tstmLockMigration);
   sqlite.exec(cycleWorkspaceQuotaMigration);
-  sqlite.exec(cycleMigratedQuotaMigration);
   sqlite.exec(customProductQuotaMigration);
   sqlite.exec(deletedSnapshotMigration);
+  sqlite.exec(cycleMigratedQuotaMigration);
   return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, cycleMigratedQuotaMigration, customProductQuotaMigration };
 }
 
