@@ -1,0 +1,19 @@
+.github/workflows/deploy-feedback-worker.yml
+  s_6eb36d59f95521::t_07a6bfadfd9de6 33-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a365fd68cc30434f3ccc49246e161911833ffdb6",
+  "prompts": {},
+  "sessions": {
+    "s_6eb36d59f95521": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db8aadd4-9827-4eae-bc74-a16504452369",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
