@@ -17,6 +17,7 @@ import reducer, {
   saveCurrentCycle,
   startFromPreviousCycle,
   undoLastEdit,
+  updateCustomFeature,
   updateCustomLayerLabel,
   updateCustomCategory,
   startBlankCycle,
@@ -74,6 +75,21 @@ describe('custom layer forecast state', () => {
     expect(state.forecastCycle.days[1]!.customLayers!.layers[0].features).toHaveLength(0);
     state = reducer(state, redoLastEdit());
     expect(state.forecastCycle.days[1]!.customLayers!.layers[0].features).toHaveLength(1);
+  });
+
+  test('undo restores a custom feature geometry after an auto-trimmed edit', () => {
+    let state = reducer(undefined, addCustomLayer(layer()));
+    state = reducer(state, addCustomFeature(feature()));
+    const trimmed = {
+      ...feature(),
+      geometry: { type: 'Polygon', coordinates: [[[0, 0], [0.5, 0], [0.5, 0.5], [0, 0]]] } as Polygon,
+    };
+
+    state = reducer(state, updateCustomFeature(trimmed));
+    expect(state.forecastCycle.days[1]!.customLayers!.layers[0]!.features[0]!.geometry).toEqual(trimmed.geometry);
+
+    state = reducer(state, undoLastEdit());
+    expect(state.forecastCycle.days[1]!.customLayers!.layers[0]!.features[0]!.geometry).toEqual(feature().geometry);
   });
 
   test('removes a custom feature without changing severe outlook maps', () => {
