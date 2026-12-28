@@ -130,7 +130,9 @@ const dragVertexAndReport = async (page: Page, id: string): Promise<boolean> => 
     await page.mouse.up();
   }
   const after = await readRing(page, id);
-  return JSON.stringify(after) !== JSON.stringify(before);
+  // A deleted polygon reads as null, which must not count as a successful edit.
+  expect(after, `ring ${id} is still on the map`).not.toBeNull();
+  return JSON.stringify(after![1]) !== JSON.stringify(before![1]);
 };
 
 const selectTierAndPan = async (page: Page, probability: '5%' | '10%'): Promise<void> => {
