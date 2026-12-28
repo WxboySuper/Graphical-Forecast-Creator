@@ -65,6 +65,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Winter map panning:** The Winter map pans and zooms past the Great Lakes area like the Severe map, and the box tool works wherever the map is. The map opens on the continental US, or on your areas when the forecast already has some.
+- **AI development disclosure on home:** The AI Development Disclosure is back on the default home page. It sits as a quiet line at the bottom, under the contact line, for signed-out and signed-in visitors. Its problem-reporting line offers the feedback form first, then the GFC Support Discord and GitHub Issues.
 - **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
 - **Cloud Library Load button:** The Load button on each cloud card now shows white text on its blue in light mode instead of dark text that was hard to read. Its hover state and the Account page's "Open Cloud Library" button also keep white text readable in both themes.
 
