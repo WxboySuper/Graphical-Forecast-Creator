@@ -9,7 +9,8 @@ const CONFIGS = ['wrangler.feedback.jsonc', 'wrangler.telemetry.jsonc'];
 test('the deployed Wrangler configs carry no placeholder values', async () => {
   for (const name of CONFIGS) {
     const text = await readFile(new URL(`./${name}`, import.meta.url), 'utf8');
-    const config = JSON.parse(text);
+    // Wrangler reads .jsonc, so strip whole-line comments before parsing; a comment must not fail this check.
+    const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
     for (const [key, value] of Object.entries(config.vars ?? {})) {
       assert.doesNotMatch(String(value), /REPLACE_WITH_/, `${name} vars.${key} is still a placeholder`);
     }
