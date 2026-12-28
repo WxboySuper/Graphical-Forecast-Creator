@@ -1,0 +1,19 @@
+cloudflare/feedback/auth.mjs
+  s_6eb36d59f95521::t_98dd2c03399849 183-191,194,198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0f439603a8d8df5f18ff22348a3a120a8890689c",
+  "prompts": {},
+  "sessions": {
+    "s_6eb36d59f95521": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db8aadd4-9827-4eae-bc74-a16504452369",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
