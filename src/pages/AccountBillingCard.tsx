@@ -121,6 +121,7 @@ export const AccountBillingCard: React.FC = () => {
     checkoutEnabled,
     currentPeriodEnd,
     effectiveSource,
+    entitlementStatus,
     error,
     monthlyDisplayPrice,
     openBillingPortal,
@@ -134,8 +135,10 @@ export const AccountBillingCard: React.FC = () => {
   const [portalMessage, setPortalMessage] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [submittingPlan, setSubmittingPlan] = useState<CheckoutPlan | null>(null);
+  // Until entitlement resolves, the default free state must not read as a plan claim or offer checkout.
+  const entitlementLoading = entitlementStatus === 'loading';
   const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
-  const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
+  const planLabel = entitlementLoading ? 'Loading plan' : getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
   // Beta access does not end with a Stripe subscription, so no end date applies to it.
   const cancellationCopy = effectiveSource === 'beta_override'
@@ -178,7 +181,7 @@ export const AccountBillingCard: React.FC = () => {
     handleCheckout(plan).catch(() => undefined);
   };
 
-  const upgrade = premiumActive ? null : (
+  const upgrade = premiumActive || entitlementLoading ? null : (
     <UpgradeButtons
       disabled={!checkoutEnabled || submittingPlan !== null}
       submittingPlan={submittingPlan}
@@ -197,19 +200,22 @@ export const AccountBillingCard: React.FC = () => {
     <Card className="account-surface-card">
       <BillingCardHeader premiumActive={premiumActive} planLabel={planLabel} />
       <CardContent className="account-section-content">
-        <BillingSummaryGrid billingStatus={displayBillingStatus} currentPlanPrice={
-          premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? 'Free during trial' : currentPlanPrice
-        } />
+        <BillingSummaryGrid
+          billingStatus={entitlementLoading ? 'Loading…' : displayBillingStatus}
+          currentPlanPrice={entitlementLoading
+            ? 'Loading…'
+            : premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? 'Free during trial' : currentPlanPrice}
+        />
         <BillingCardMessages
           supportCopy={supportCopy}
           cancellationCopy={cancellationCopy}
           portalMessage={portalMessage}
           error={error}
         />
-        {!premiumActive && !checkoutEnabled ? (
+        {!premiumActive && !entitlementLoading && !checkoutEnabled ? (
           <p className="text-sm text-muted-foreground">Upgrading is not available on this deployment yet.</p>
         ) : null}
-        {premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
+        {!entitlementLoading && premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
           <div>
             <h3>Try Premium free for one month</h3>
             {billingStatus === 'active' ? (
