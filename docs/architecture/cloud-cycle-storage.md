@@ -27,6 +27,32 @@ agree:
 | Read / load | owner only | owner only | open for all owners |
 | Delete | owner only | owner only | shown for all owners |
 
+## Cap decision (v3)
+
+Issue: [#2536](https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/2536)
+
+The cloud-cycle cap is per workspace for v3. Each account may hold 100 cycles
+in each of the five workspaces (`severe`, `mesoscale`, `custom`, `tropical`,
+`winter`), so the ceiling is 500 cycles in total (`MAX_CLOUD_CYCLES_TOTAL`).
+Filling one workspace does not block saves in another.
+
+- Production `stable/2.x` still counts all cycles together (100 total). That
+  line is not changed by this decision.
+- At v3 cutover an existing account is judged per workspace. An account that
+  already holds 100 Severe cycles can save into another workspace, and an
+  account with 60 Severe and 60 Mesoscale cycles keeps saving until each
+  workspace reaches 100.
+- The Firestore save path, the D1 Worker count query and the D1 trigger
+  (`cloudflare/migrations/0006`) all use the same per-workspace rule. A cycle
+  with no `workspaceId` counts as Severe.
+- The 101st save in another workspace is pinned on each path:
+  `server/cloud-cycles.test.js` ("counts Winter cycles against their own cap"),
+  `cloudflare/beta-clerk-d1-worker.test.mjs` ("cloud cycle quota is per
+  workspace"), and the SQLite trigger test ("caps each workspace separately").
+- The Winter cap is still provisional (`server/cloud-cycle-quota.js`).
+- Whether migrated cycles count toward a workspace's new-write cap is decided
+  separately in #2537.
+
 ## Bounded operations
 
 The save endpoint checks each workspace's quota (`CLOUD_CYCLE_QUOTA_BY_WORKSPACE`
