@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_960669521a9727::t_0c651f1a12363a 70
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  s_960669521a9727::t_0bd37e2238d9f4 271-284
+src/components/ForecastGrade/useForecastGrade.ts
+  s_960669521a9727::t_ab52fe569ed632 82-88,90-95,98-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f211b6c45227cc9a52083e399013be830608c634",
+  "prompts": {},
+  "sessions": {
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
