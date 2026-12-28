@@ -1,0 +1,24 @@
+src/pages/AccountDashboard.test.tsx
+  s_e5128d6d5b755c::t_81c6fdc191167a 2,69,75-76,82-87,92,131,165-202
+src/pages/accountForecastHistory.test.ts
+  s_e5128d6d5b755c::t_11d96e17a6b230 95-102
+src/pages/AccountActivityCard.test.tsx
+  s_e5128d6d5b755c::t_7a7fff9671cd37 66-71,73-80
+  s_e5128d6d5b755c::t_7de48587b95980 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "10a97c2becdb9c4b648bc1c1bbf486c94b1fcd0e",
+  "prompts": {},
+  "sessions": {
+    "s_e5128d6d5b755c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614b61b1-8439-46a9-83ac-f85a56b0481a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
