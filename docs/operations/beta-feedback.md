@@ -30,7 +30,7 @@ The feedback Worker and the telemetry Worker's active counter accept both Fireba
 - `CLERK_ISSUER`: each instance's frontend domain as it appears in the token `iss` claim, for example `https://<clerk frontend domain>`, comma-separated to match the keys.
 - `CLERK_AUTHORIZED_PARTIES`: the app origins allowed to send a Clerk session (`https://beta.gfcweather.com` and `https://app.gfcweather.com`).
 
-Both values are empty in the repository until the owner fills them in. While `CLERK_JWT_KEY` or `CLERK_ISSUER` is empty, Clerk tokens get `401` and only Firebase tokens are accepted. Deploy the Workers after changing them.
+Both Worker configs already set `CLERK_JWT_KEY` and `CLERK_ISSUER`. If either value is removed or left empty, Clerk tokens get `401` and only Firebase tokens are accepted. Deploy the Workers after changing them.
 
 ## Read and update feedback
 

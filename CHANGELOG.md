@@ -68,6 +68,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - Winter window start and end fields in the desktop sidebar now have enough width to show full date and time values.
 
+- **Account plan while loading:** The billing card on the Account page shows a "Loading plan" placeholder while your Premium status loads, instead of a Free plan badge, $0, and Upgrade buttons. Premium accounts no longer look like they lost Premium during that moment.
 - **Verification report date for Day 2 and Day 3:** Forecast Grade now sets a Day 2 or Day 3 outlook's report date to the day it forecasts, one or two days after the cycle date. It used to default to the Day 1 date, so those outlooks were graded against the wrong day's reports.
 - **Border and coastal trim on custom layers:** Trim now removes or shortens custom outlook layer polygons outside the land mask, like the standard outlooks. Undo and redo restore them. A day with only custom polygons no longer says there is nothing to trim.
 - **Winter map panning:** The Winter map pans and zooms past the Great Lakes area like the Severe map, and the box tool works wherever the map is. The map opens on the continental US, or on your areas when the forecast already has some.
