@@ -22,6 +22,12 @@ const mockUseCloudCycles = jest.requireMock("../hooks/useCloudCycles").useCloudC
 
 const USER_ID = "user-1";
 
+const square = {
+  type: "Feature" as const,
+  properties: {},
+  geometry: { type: "Polygon" as const, coordinates: [[[-98, 34], [-96, 34], [-96, 36], [-98, 36], [-98, 34]]] },
+};
+
 /** Minimal saved cycle with one outlook day, so it counts as a real forecast. */
 const savedCycle = (id: string, cycleDate: string, forecastDays: number): SavedCycle => ({
   id,
@@ -35,7 +41,7 @@ const savedCycle = (id: string, cycleDate: string, forecastDays: number): SavedC
     days: {
       1: {
         day: 1,
-        data: { tornado: new Map() },
+        data: { tornado: new Map([["10%", [square]]]) },
         metadata: { issueDate: cycleDate, validDate: cycleDate, issuanceTime: "0600", createdAt: cycleDate, lastModified: cycleDate },
       },
     },
