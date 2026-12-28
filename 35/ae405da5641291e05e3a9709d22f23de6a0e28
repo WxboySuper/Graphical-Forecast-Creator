@@ -1,0 +1,23 @@
+src/components/Map/openLayersForecastEditInteractions.ts
+  s_718fdd871c3d43::t_48e315704addad 66,73-75,81
+src/components/Map/OpenLayersForecastMap.tsx
+  s_718fdd871c3d43::t_48e315704addad 532
+src/components/Map/openLayersForecastEditInteractions.test.ts
+  s_718fdd871c3d43::t_861cec1579ed8f 281-305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "35ae405da5641291e05e3a9709d22f23de6a0e28",
+  "prompts": {},
+  "sessions": {
+    "s_718fdd871c3d43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61bb8549-6eec-4104-8d2a-ab55a2016a6c",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
