@@ -113,6 +113,20 @@ const timeLabelsOf = (fields: { windows: WinterWindow[]; timeline: WinterTimelin
   timeline: fields.timeline,
 });
 
+/**
+ * Keeps the slice's time labels in step with an update. A stored change already recorded its step with the labels it
+ * started from, so only the mirror changes. A label-only edit records its own step.
+ */
+const dispatchTimeLabelUpdate = (
+  dispatch: AppDispatch,
+  store: { getState: () => { winter: WinterState } },
+  pastBefore: WinterState['past'],
+  nextLabels: WinterTimeLabels,
+): void => {
+  if (store.getState().winter.past !== pastBefore) dispatch(setWinterTimeLabels(nextLabels));
+  else dispatch(recordWinterTimeLabelEdit(nextLabels));
+};
+
 /** After undo or redo, the editor shows the typed labels that the restored step recorded. */
 const syncEditorTimeLabels = (
   store: { getState: () => { winter: WinterState } },
@@ -331,11 +345,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const labelsChanged = !isEqual(timeLabelsOf(currentDoc), nextLabels);
     const pastBefore = store.getState().winter.past;
     dispatchForecastUpdate(dispatch, update);
-    if (labelsChanged) {
-      // A stored change already recorded its step with the labels it started from. A label-only edit records its own step.
-      if (store.getState().winter.past === pastBefore) dispatch(recordWinterTimeLabelEdit(nextLabels));
-      else dispatch(setWinterTimeLabels(nextLabels));
-    }
+    if (labelsChanged) dispatchTimeLabelUpdate(dispatch, store, pastBefore, nextLabels);
     // A recorded step ends any area run, so a later area edit starts its own undo step.
     areaCoalesceRef.current = null;
     const nextOverrides = syncOverridesForDoc(
