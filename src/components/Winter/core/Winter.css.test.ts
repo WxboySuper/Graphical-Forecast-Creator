@@ -29,14 +29,18 @@ describe('Winter.css', () => {
     expect(readFileSync(path.join(__dirname, 'WinterLegend.tsx'), 'utf8')).toContain('winter-legend--export');
   });
 
-  it('moves the layout feedback prompt to the bottom on phones so it cannot cover the map toolbar', () => {
+  it('floats the layout feedback prompt above the phone bottom panel, clear of the map toolbar', () => {
     const css = readFileSync(path.join(__dirname, 'Winter.css'), 'utf8');
-    // The map toolbar sits top-left on phones, under the layout switch. Keep the prompt off that corner.
-    const phoneRule = /@media \(max-width: 640px\)\s*\{\s*\.winter-layout-feedback\s*\{([^}]*)\}\s*\}/.exec(css)?.[1] ?? '';
+    // The map toolbar sits top-left on phones and the bottom panel fills the lower screen.
+    // The sidebar rail is at most 46% tall; the bottom dock is at most 38vh tall.
+    const phoneRule = /@media \(max-width: 640px\)\s*\{\s*\.winter-layout-feedback\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(phoneRule).toMatch(/position:\s*fixed/);
-    expect(phoneRule).toMatch(/bottom:\s*12px/);
     expect(phoneRule).toMatch(/left:\s*12px/);
     expect(phoneRule).toMatch(/right:\s*12px/);
+    expect(phoneRule).toMatch(/bottom:\s*calc\(46%\s*\+\s*12px\)/);
+    expect(phoneRule).not.toMatch(/\btop:/);
+    const bottomRule = /body:has\(\.winter-bottom\) \.winter-layout-feedback\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(bottomRule).toMatch(/bottom:\s*calc\(38vh\s*\+\s*12px\)/);
     expect(css).toMatch(/\.winter-layout-feedback\s*\{[^}]*width:\s*min\(20rem,\s*calc\(100vw - 1\.5rem\)\)/);
   });
 });
