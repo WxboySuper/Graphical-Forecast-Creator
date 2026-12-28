@@ -1,0 +1,23 @@
+src/pages/home/AIDisclosure.tsx
+  s_3606c899b4180a::t_76050e0cd5e7be 3-4,11-32,35-55,61
+src/pages/home/AIDisclosure.test.tsx
+  s_3606c899b4180a::t_eba89989736fc6 23,35-37,67,70,75-77
+CHANGELOG.md
+  s_3606c899b4180a::t_f686092e949452 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c3d0ee4cd932b1e7ef242be37da94150fd6b7d05",
+  "prompts": {},
+  "sessions": {
+    "s_3606c899b4180a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "396fe41a-3125-45d9-89e5-ea51ba7e8cfc",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
