@@ -1,0 +1,25 @@
+src/pages/CloudLibraryPage.css
+  s_3de0224e92a3a3::t_b743d7ffb4cf40 278,285,448,454
+src/darkMode.css
+  s_3de0224e92a3a3::t_fa076cee42a5ae 21,95
+src/pages/AccountPage.css
+  s_3de0224e92a3a3::t_fa076cee42a5ae 446
+CHANGELOG.md
+  s_3de0224e92a3a3::t_3b360fe22e3ed5 65-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bcd4003b963395b0b0305464ef014ad7bf010cc6",
+  "prompts": {},
+  "sessions": {
+    "s_3de0224e92a3a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026fc643-a228-4acd-bf26-ddbb497ab7a9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
