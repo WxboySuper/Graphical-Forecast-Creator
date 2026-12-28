@@ -1,0 +1,24 @@
+src/utils/outlookPolygonMasking/trimOutlookData.ts
+  s_6dd8fb72e3c3bb::t_d9335dfc8947be 165,204-215,221,223-228,230-232
+  s_6dd8fb72e3c3bb::t_0b36bd7384264a 216-220,222,229
+src/components/Map/OpenLayersForecastMap.tsx
+  s_6dd8fb72e3c3bb::t_d9335dfc8947be 151,1025,1036
+CHANGELOG.md
+  s_6dd8fb72e3c3bb::t_d001a315aa19b7 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "258764f43c7a3e55e01bc33c268e2106abbbe361",
+  "prompts": {},
+  "sessions": {
+    "s_6dd8fb72e3c3bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb2e-50e4-7ae1-ab87-d55b10ef7a4d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
