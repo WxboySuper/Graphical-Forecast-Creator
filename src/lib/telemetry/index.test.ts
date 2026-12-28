@@ -40,6 +40,10 @@ test('sends new telemetry events only after consent is granted', () => {
   expect(isAllowedTelemetryEvent('winter_workspace_opened')).toBe(true);
   expect(isAllowedTelemetryEvent('winter_window_created')).toBe(true);
   expect(isAllowedTelemetryEvent('winter_area_drawn')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_window_updated')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_window_deleted')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_timeline_updated')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_timeline_deleted')).toBe(true);
   expect(isAllowedTelemetryEvent('winter_exported')).toBe(true);
   expect(isAllowedTelemetryEvent('winter_sample_loaded')).toBe(true);
   expect(isAllowedTelemetryEvent('winter_layout_used')).toBe(true);

@@ -31,6 +31,9 @@ const HISTORY_LIMIT = 100;
 export interface WinterEditableSnapshot {
   layers: WinterLayer[];
   areas: WinterArea[];
+  /** Windows and timeline entries are recorded too, so a window delete can restore the areas and links it changed. */
+  windows: WinterTimeWindow[];
+  timeline: WinterTimelineEntry[];
   /** Set only on steps that change the unit; ordinary edits leave the unit alone on undo. */
   amountUnit?: WinterAmountUnit;
 }
@@ -45,24 +48,23 @@ type IdEntry = { id: string };
 type CategoryEdit = { layerId: string; category: WinterCategory };
 type CategoryUpdate = { layerId: string; categoryId: string; changes: Partial<Omit<WinterCategory, 'id'>> };
 type LayerMove = { layerId: string; toIndex: number };
+/** Collections that one editor update can change together. Only the keys present are compared and set. */
+export type WinterCollectionsPatch = Partial<Pick<WinterForecast, 'areas' | 'windows' | 'timeline'>>;
 
 const initialState = (): WinterState => ({ forecast: createInitialWinterForecast(), past: [], future: [] });
-const addEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
-  if (!entries.some((existing) => existing.id === entry.id)) entries.push(entry);
-};
-const updateEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
-  const index = entries.findIndex((existing) => existing.id === entry.id);
-  if (index >= 0) entries[index] = entry;
-};
 const removeEntry = <T extends IdEntry>(entries: T[], id: string): T[] => entries.filter((existing) => existing.id !== id);
 const snapshotEditable = (forecast: WinterForecast, withUnit: boolean): WinterEditableSnapshot => ({
   layers: current(forecast.layers),
   areas: current(forecast.areas),
+  windows: current(forecast.windows),
+  timeline: current(forecast.timeline),
   ...(withUnit ? { amountUnit: forecast.amountUnit } : {}),
 });
 const restoreEditable = (state: WinterState, snapshot: WinterEditableSnapshot): void => {
   state.forecast.layers = snapshot.layers;
   state.forecast.areas = snapshot.areas;
+  state.forecast.windows = snapshot.windows;
+  state.forecast.timeline = snapshot.timeline;
   if (snapshot.amountUnit) state.forecast.amountUnit = snapshot.amountUnit;
 };
 const recordEdit = (state: WinterState, withUnit = false): void => {
@@ -101,10 +103,27 @@ const winterSlice = createSlice({
   name: 'winter',
   initialState: initialState(),
   reducers: {
-    addWinterWindow(state, action: PayloadAction<WinterTimeWindow>) { addEntry(state.forecast.windows, action.payload); },
-    updateWinterWindow(state, action: PayloadAction<WinterTimeWindow>) { updateEntry(state.forecast.windows, action.payload); },
-    setWinterWindows(state, action: PayloadAction<WinterTimeWindow[]>) { state.forecast.windows = action.payload; },
-    removeWinterWindow(state, action: PayloadAction<string>) { state.forecast.windows = removeEntry(state.forecast.windows, action.payload); },
+    addWinterWindow(state, action: PayloadAction<WinterTimeWindow>) {
+      if (state.forecast.windows.some((window) => window.id === action.payload.id)) return;
+      recordEdit(state);
+      state.forecast.windows.push(action.payload);
+    },
+    updateWinterWindow(state, action: PayloadAction<WinterTimeWindow>) {
+      const index = state.forecast.windows.findIndex((window) => window.id === action.payload.id);
+      if (index < 0 || isUnchanged(state.forecast.windows[index], action.payload)) return;
+      recordEdit(state);
+      state.forecast.windows[index] = action.payload;
+    },
+    setWinterWindows(state, action: PayloadAction<WinterTimeWindow[]>) {
+      if (isUnchanged(state.forecast.windows, action.payload)) return;
+      recordEdit(state);
+      state.forecast.windows = action.payload;
+    },
+    removeWinterWindow(state, action: PayloadAction<string>) {
+      if (!state.forecast.windows.some((window) => window.id === action.payload)) return;
+      recordEdit(state);
+      state.forecast.windows = removeEntry(state.forecast.windows, action.payload);
+    },
     addWinterLayer(state, action: PayloadAction<WinterLayer>) {
       if (state.forecast.layers.some((layer) => layer.id === action.payload.id)) return;
       recordEdit(state);
@@ -180,6 +199,16 @@ const winterSlice = createSlice({
       recordEdit(state);
       state.forecast.areas = removeEntry(state.forecast.areas, action.payload);
     },
+    /** One undo step for an editor update that changes windows, areas, or timeline entries together (for example a window delete). */
+    setWinterCollections(state, action: PayloadAction<WinterCollectionsPatch>) {
+      const changes = Object.fromEntries(
+        Object.entries(action.payload).filter(([key, value]) => value !== undefined
+          && !isUnchanged(state.forecast[key as keyof WinterCollectionsPatch], value)),
+      );
+      if (Object.keys(changes).length === 0) return;
+      recordEdit(state);
+      Object.assign(state.forecast, changes);
+    },
     setWinterAreas(state, action: PayloadAction<WinterArea[]>) {
       const baseAreas = original(state.forecast.areas) ?? state.forecast.areas;
       if (isSameList(action.payload, baseAreas)) return;
@@ -190,10 +219,27 @@ const winterSlice = createSlice({
     coalesceWinterAreas(state, action: PayloadAction<WinterArea[]>) {
       state.forecast.areas = action.payload;
     },
-    addWinterTimelineEntry(state, action: PayloadAction<WinterTimelineEntry>) { addEntry(state.forecast.timeline, action.payload); },
-    updateWinterTimelineEntry(state, action: PayloadAction<WinterTimelineEntry>) { updateEntry(state.forecast.timeline, action.payload); },
-    setWinterTimelineEntries(state, action: PayloadAction<WinterTimelineEntry[]>) { state.forecast.timeline = action.payload; },
-    removeWinterTimelineEntry(state, action: PayloadAction<string>) { state.forecast.timeline = removeEntry(state.forecast.timeline, action.payload); },
+    addWinterTimelineEntry(state, action: PayloadAction<WinterTimelineEntry>) {
+      if (state.forecast.timeline.some((entry) => entry.id === action.payload.id)) return;
+      recordEdit(state);
+      state.forecast.timeline.push(action.payload);
+    },
+    updateWinterTimelineEntry(state, action: PayloadAction<WinterTimelineEntry>) {
+      const index = state.forecast.timeline.findIndex((entry) => entry.id === action.payload.id);
+      if (index < 0 || isUnchanged(state.forecast.timeline[index], action.payload)) return;
+      recordEdit(state);
+      state.forecast.timeline[index] = action.payload;
+    },
+    setWinterTimelineEntries(state, action: PayloadAction<WinterTimelineEntry[]>) {
+      if (isUnchanged(state.forecast.timeline, action.payload)) return;
+      recordEdit(state);
+      state.forecast.timeline = action.payload;
+    },
+    removeWinterTimelineEntry(state, action: PayloadAction<string>) {
+      if (!state.forecast.timeline.some((entry) => entry.id === action.payload)) return;
+      recordEdit(state);
+      state.forecast.timeline = removeEntry(state.forecast.timeline, action.payload);
+    },
     setWinterTitle(state, action: PayloadAction<string>) { state.forecast.title = action.payload; },
     setWinterDiscussion(state, action: PayloadAction<string>) { state.forecast.discussion = action.payload; },
     setWinterAmountUnit(state, action: PayloadAction<WinterAmountUnit>) { state.forecast.amountUnit = action.payload; },
@@ -224,7 +270,7 @@ export const {
   addWinterWindow, updateWinterWindow, setWinterWindows, removeWinterWindow,
   addWinterLayer, updateWinterLayer, setWinterLayers, renameWinterLayer, reorderWinterLayer, setWinterLayerVisibility, setWinterLayerThresholds, removeWinterLayer,
   addWinterCategory, updateWinterCategory, removeWinterCategory,
-  addWinterArea, updateWinterArea, setWinterAreas, coalesceWinterAreas, removeWinterArea,
+  addWinterArea, updateWinterArea, setWinterAreas, coalesceWinterAreas, removeWinterArea, setWinterCollections,
   addWinterTimelineEntry, updateWinterTimelineEntry, setWinterTimelineEntries, removeWinterTimelineEntry,
   setWinterTitle, setWinterDiscussion, setWinterAmountUnit, changeWinterAmountUnit, undoWinterEdit, redoWinterEdit,
   replaceWinterForecast, resetWinterForecast,

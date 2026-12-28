@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import type { AppDispatch } from '../../../store';
-import type { WinterState } from '../../../store/winterSlice';
+import type { WinterCollectionsPatch, WinterState } from '../../../store/winterSlice';
 import { forgetWinterAccountLoaded, isWinterAccountLoaded, markWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import {
   coalesceWinterAreas,
@@ -21,11 +21,10 @@ import {
   selectWinterForecast,
   changeWinterAmountUnit,
   setWinterAreas,
+  setWinterCollections,
   setWinterDiscussion,
   setWinterLayers,
-  setWinterTimelineEntries,
   setWinterTitle,
-  setWinterWindows,
   undoWinterEdit,
 } from '../../../store/winterSlice';
 import { useWinterAutoSave } from '../../../hooks/useWinterAutoSave';
@@ -105,12 +104,44 @@ const relabelThresholdsAfterUnitStep = (
   ));
 };
 
+/**
+ * Undo and redo can move a window or timeline time back to a stored value the editor's free-text label no longer matches.
+ * Drop the label for each entry whose stored time changed, so the editor shows the restored time instead of the edited text.
+ * Labels for unchanged times keep the typed text.
+ */
+const dropStaleTimeLabels = (before: WinterForecast, after: WinterForecast, setEditor: (update: (previous: WinterEditorFields) => WinterEditorFields) => void): void => {
+  const afterWindows = new Map(after.windows.map((window) => [window.id, window]));
+  const afterTimeline = new Map(after.timeline.map((entry) => [entry.id, entry]));
+  const staleWindowIds = new Set(before.windows
+    .filter((window) => {
+      const next = afterWindows.get(window.id);
+      return !next || next.startsAt !== window.startsAt || next.endsAt !== window.endsAt;
+    })
+    .map((window) => window.id));
+  const staleTimelineIds = new Set(before.timeline
+    .filter((entry) => {
+      const next = afterTimeline.get(entry.id);
+      return !next || next.at !== entry.at;
+    })
+    .map((entry) => entry.id));
+  if (staleWindowIds.size === 0 && staleTimelineIds.size === 0) return;
+  setEditor((previous) => ({
+    ...previous,
+    windows: previous.windows.filter((window) => !staleWindowIds.has(window.id)),
+    timeline: previous.timeline.filter((entry) => !staleTimelineIds.has(entry.id)),
+  }));
+};
+
 const dispatchFieldUpdates = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
   if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
-  if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-  if (update.areasChanged) dispatch(setWinterAreas(update.areas));
-  if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+  // Windows, areas, and timeline share one undo step, so a window delete undoes as a whole.
+  const collections: WinterCollectionsPatch = {
+    ...(update.windowsChanged ? { windows: update.windows } : {}),
+    ...(update.areasChanged ? { areas: update.areas } : {}),
+    ...(update.timelineChanged ? { timeline: update.timeline } : {}),
+  };
+  if (Object.keys(collections).length > 0) dispatch(setWinterCollections(collections));
 };
 
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
@@ -306,6 +337,8 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     if (nextDoc === currentDoc) return nextDoc;
     const update = buildForecastUpdate(nextDoc, forecastRef.current, currentDoc);
     dispatchForecastUpdate(dispatch, update);
+    // A recorded step ends any area run, so a later area edit starts its own undo step.
+    areaCoalesceRef.current = null;
     const nextOverrides = syncOverridesForDoc(
       activeCategoriesRef.current,
       thresholdsRef.current,
@@ -396,7 +429,9 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const undo = useCallback(() => {
     if (!canUndo) return;
     const unitBefore = store.getState().winter.forecast.amountUnit;
+    const before = store.getState().winter.forecast;
     dispatch(undoWinterEdit());
+    dropStaleTimeLabels(before, store.getState().winter.forecast, setEditor);
     relabelThresholdsAfterUnitStep(store, unitBefore, thresholdsRef.current, setThresholds);
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
@@ -406,7 +441,9 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const redo = useCallback(() => {
     if (!canRedo) return;
     const unitBefore = store.getState().winter.forecast.amountUnit;
+    const before = store.getState().winter.forecast;
     dispatch(redoWinterEdit());
+    dropStaleTimeLabels(before, store.getState().winter.forecast, setEditor);
     relabelThresholdsAfterUnitStep(store, unitBefore, thresholdsRef.current, setThresholds);
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
