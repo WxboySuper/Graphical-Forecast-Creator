@@ -230,22 +230,51 @@ beforeEach(() => {
 
 describe('useForecastGrade', () => {
   describe('package report date', () => {
-    test('prefers the selected outlook valid date over the cycle date', () => {
+    test('keeps a historic cycle date over a later outlook creation instant', () => {
       const cycle = {
         cycleDate: '2026-07-28',
+        days: { 1: { metadata: { validDate: '2026-07-29T12:00:00Z' } } },
+      } as never;
+
+      expect(resolvePackageReportDate(cycle, 1)).toBe('2026-07-28');
+    });
+
+    test('falls back to the outlook valid date only when the cycle date is unparseable', () => {
+      const cycle = {
+        cycleDate: 'not-a-date',
         days: { 1: { metadata: { validDate: '2026-07-29T12:00:00Z' } } },
       } as never;
 
       expect(resolvePackageReportDate(cycle, 1)).toBe('2026-07-29');
     });
 
-    test('falls back to the package cycle date when day metadata is absent', () => {
+    test('returns null when neither the cycle date nor the fallback valid date parses', () => {
+      const cycle = {
+        cycleDate: 'not-a-date',
+        days: { 1: { metadata: { validDate: '2026-02-30T12:00:00Z' } } },
+      } as never;
+
+      expect(resolvePackageReportDate(cycle, 1)).toBeNull();
+    });
+
+    test('uses the cycle date when the outlook creation instant falls on the next UTC day', () => {
+      // Observed: a package cycled 2026-12-27 was created at 6:12 PM Central, which is
+      // 2026-12-28T00:12Z. The report date must stay on the cycle date.
+      const cycle = {
+        cycleDate: '2026-12-27',
+        days: { 1: { metadata: { validDate: '2026-12-28T00:12:00.000Z' } } },
+      } as never;
+
+      expect(resolvePackageReportDate(cycle, 1)).toBe('2026-12-27');
+    });
+
+    test('uses the package cycle date when day metadata is absent', () => {
       const cycle = { cycleDate: '2026-07-28', days: {} } as never;
 
       expect(resolvePackageReportDate(cycle, 1)).toBe('2026-07-28');
     });
 
-    test('falls back when day metadata contains an impossible calendar date', () => {
+    test('ignores an impossible outlook date when the cycle date parses', () => {
       const cycle = {
         cycleDate: '2026-07-28',
         days: { 1: { metadata: { validDate: '2026-02-30T12:00:00Z' } } },
@@ -333,7 +362,7 @@ describe('useForecastGrade', () => {
     });
   });
 
-  test('defaults a loaded package to its documented outlook date', () => {
+  test('defaults a loaded package to its cycle date, not the outlook creation instant', () => {
     const datedCycle = {
       cycleDate: '2026-07-27',
       days: {
@@ -349,7 +378,7 @@ describe('useForecastGrade', () => {
       result.current.setForecastPackage(datedCycle, 'file', 'forecast.json');
     });
 
-    expect(result.current.reportDate).toBe('2026-07-28');
+    expect(result.current.reportDate).toBe('2026-07-27');
     expect(result.current.useToday).toBe(false);
   });
 

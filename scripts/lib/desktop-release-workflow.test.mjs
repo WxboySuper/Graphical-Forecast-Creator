@@ -63,3 +63,14 @@ test('the desktop web build gets the Sentry address, so installed apps report er
   const call = caller.split('uses: ./.github/workflows/desktop-release.yml')[1].split(/\n {2}\S/)[0];
   assert.match(call, /VITE_SENTRY_DSN: \$\{\{ secrets\.VITE_SENTRY_DSN \}\}/);
 });
+
+test('beta releases get a Store package that stays out of the update feed', () => {
+  const step = workflow.split('- name: Build the Store package')[1].split('- name: ')[0];
+  assert.match(step, /continue-on-error: true/);
+  assert.match(step, /GFC_APPX_VERSION: \$\{\{ inputs\.version \}\}/);
+  assert.match(workflow, /gh release upload "\$RELEASE_TAG" artifacts\/\* --clobber\n[^\n]*\n +rm -f artifacts\/\*\.appx/);
+  const caller = fs.readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8');
+  for (const name of ['MSIX_IDENTITY_NAME', 'MSIX_PUBLISHER', 'MSIX_PUBLISHER_DISPLAY_NAME']) {
+    assert.ok(caller.includes(`${name}: \${{ secrets.${name} }}`), name);
+  }
+});

@@ -31,6 +31,8 @@ nsis:
 # MSIX/appx test builds only (`pnpm run dist:appx`). The exe, AppImage and dmg builds never read this block.
 # The identity values below are PLACEHOLDERS. Replace them with the product identity and publisher from
 # Partner Center before any Store submission. They are not secrets and must not hold personal details.
+# Gives each build its own Store version number; see scripts/appx-version.cjs.
+appxManifestCreated: scripts/appx-version.cjs
 appx:
   identityName: REPLACE-Partner-Center-Identity-Name
   publisher: CN=REPLACE-Partner-Center-Publisher-ID

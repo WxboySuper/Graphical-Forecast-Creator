@@ -65,6 +65,14 @@ Worker enforces the same caps in SQL (`cloudflare/migrations/0006`). Admin stora
 aggregates. The capped scan is an emulator/test-double fallback only and is
 limited to 1,001 documents.
 
+Snapshot import rows (`migration_import = 1`) bypass the quota trigger so the
+import can exceed the cap. Once imported, those rows count toward the new-write
+cap for their workspace (#2537), so an over-cap account keeps every record and
+can still read, rename, update and delete them, but cannot create a new cycle in
+that workspace until it is below the cap. Migration `0013` makes the D1 trigger
+count migrated rows; the Worker count query does the same, so either can deploy
+first.
+
 ## Migration and rollback
 
 Legacy inline payloads remain readable. A legacy read writes the metadata and
