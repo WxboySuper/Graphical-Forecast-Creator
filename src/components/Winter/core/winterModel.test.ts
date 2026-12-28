@@ -124,7 +124,7 @@ describe('winterModel', () => {
   });
 
   it('opens on the continental US for a blank forecast and on the areas when there are some', () => {
-    expect(getWinterOpeningBounds(createBlankDoc())).toEqual(WINTER_OPENING_VIEW);
+    expect(getWinterOpeningBounds(createBlankDoc(), null)).toEqual(WINTER_OPENING_VIEW);
 
     const doc = createBlankDoc();
     const floridaRing: Array<[number, number]> = [[-82, 27], [-80, 27], [-80, 29], [-82, 29], [-82, 27]];
@@ -135,12 +135,27 @@ describe('winterModel', () => {
       categoryId: 'category-florida',
       geometry: { type: 'Polygon', coordinates: [floridaRing] },
     });
-    const bounds = getWinterOpeningBounds(doc);
+    const bounds = getWinterOpeningBounds(doc, null);
     expect(bounds.west).toBeLessThanOrEqual(-82);
     expect(bounds.east).toBeGreaterThanOrEqual(-80);
     expect(bounds.south).toBeLessThanOrEqual(27);
     expect(bounds.north).toBeGreaterThanOrEqual(29);
     expect(bounds.east - bounds.west).toBeLessThan(WINTER_OPENING_VIEW.east - WINTER_OPENING_VIEW.west);
+  });
+
+  it('frames only the active window and visible layers when opening', () => {
+    const doc = createExampleDoc();
+    const activeWindowId = doc.windows[0].id;
+    const baseline = getWinterOpeningBounds(doc, activeWindowId);
+    const categoryId = doc.layers[0].categories[0].id;
+    const alaskaRing: Array<[number, number]> = [[-150, 60], [-140, 60], [-140, 65], [-150, 65], [-150, 60]];
+    doc.layers.push({ ...doc.layers[0], id: 'hidden-layer', visible: false });
+    doc.areas.push(
+      { id: 'alaska-other-window', windowId: 'other-window', layerId: doc.layers[0].id, categoryId, geometry: { type: 'Polygon', coordinates: [alaskaRing] } },
+      { id: 'alaska-hidden-layer', windowId: activeWindowId, layerId: 'hidden-layer', categoryId, geometry: { type: 'Polygon', coordinates: [alaskaRing] } },
+    );
+
+    expect(getWinterOpeningBounds(doc, activeWindowId)).toEqual(baseline);
   });
 
   it('expands the export bounds to include forecast areas outside the opening domain', () => {

@@ -42,4 +42,19 @@ describe('centerBoxPolygon', () => {
     expect(bounds.west).toBeCloseTo(-95, 4);
     expect(bounds.south).toBeCloseTo(24, 4);
   });
+
+  it('keeps the box valid when a low-zoom view spans past the antimeridian', () => {
+    // Mercator x of +/-45,000 km is about +/-405 degrees: the middle-half box reaches past 180.
+    const wide = {
+      getSize: () => [1920, 1080],
+      getView: () => ({ calculateExtent: () => [-45e6, -3e6, 45e6, 9e6] }),
+    } as unknown as OLMap;
+
+    const polygon = centerBoxPolygon(wide);
+
+    expect(polygon).not.toBeNull();
+    const bounds = boundsOf(polygon!);
+    expect(bounds.west).toBeCloseTo(-90, 4);
+    expect(bounds.east).toBeCloseTo(90, 4);
+  });
 });

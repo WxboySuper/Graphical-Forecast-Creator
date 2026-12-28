@@ -6,17 +6,19 @@ import { render, screen } from '@testing-library/react';
 import OLMap from 'ol/Map';
 import Zoom from 'ol/control/Zoom';
 import type View from 'ol/View';
-import { fromLonLat, toLonLat } from 'ol/proj';
+import { fromLonLat, toLonLat, transformExtent } from 'ol/proj';
 import { WinterMap } from './WinterMap';
-import { createBlankDoc } from './winterModel';
+import { createBlankDoc, createExampleDoc, getWinterOpeningBounds } from './winterModel';
 
+const mockView = { fit: jest.fn() };
 const mockMapInstance = {
   updateSize: jest.fn(),
   getSize: jest.fn(() => [800, 600]),
-  getView: jest.fn(() => ({ fit: jest.fn() })),
+  getView: jest.fn(() => mockView),
   addLayer: jest.fn(),
   removeLayer: jest.fn(),
   setTarget: jest.fn(),
+  on: jest.fn(),
 };
 
 jest.mock('ol/Map', () => jest.fn(() => mockMapInstance));
@@ -82,5 +84,44 @@ describe('WinterMap', () => {
 
     view.setZoom(2);
     expect(view.getZoom()).toBe(2);
+  });
+
+  it('re-frames once when saved areas arrive after the map has loaded', () => {
+    const { rerender } = render(
+      <WinterMap doc={createBlankDoc()} activeWindowId={null} selectedAreaId={null} tool="select"
+        onSelectArea={jest.fn()} onAreaDrawn={jest.fn()} onAreaModified={jest.fn()} />,
+    );
+    mockView.fit.mockClear();
+    const loaded = createExampleDoc();
+
+    rerender(
+      <WinterMap doc={loaded} activeWindowId={null} selectedAreaId={null} tool="select"
+        onSelectArea={jest.fn()} onAreaDrawn={jest.fn()} onAreaModified={jest.fn()} />,
+    );
+
+    const bounds = getWinterOpeningBounds(loaded, loaded.activeWindowId);
+    expect(mockView.fit).toHaveBeenCalledTimes(1);
+    expect(mockView.fit).toHaveBeenCalledWith(
+      transformExtent([bounds.west, bounds.south, bounds.east, bounds.north], 'EPSG:4326', 'EPSG:3857'),
+      expect.objectContaining({ maxZoom: 6 }),
+    );
+  });
+
+  it('does not re-frame saved areas after the user has moved the map', () => {
+    const { rerender } = render(
+      <WinterMap doc={createBlankDoc()} activeWindowId={null} selectedAreaId={null} tool="select"
+        onSelectArea={jest.fn()} onAreaDrawn={jest.fn()} onAreaModified={jest.fn()} />,
+    );
+    const pointerDown = jest.mocked(mockMapInstance.on).mock.calls.find(([type]) => type === 'pointerdown')?.[1] as () => void;
+    expect(pointerDown).toBeDefined();
+    pointerDown();
+    mockView.fit.mockClear();
+
+    rerender(
+      <WinterMap doc={createExampleDoc()} activeWindowId={null} selectedAreaId={null} tool="select"
+        onSelectArea={jest.fn()} onAreaDrawn={jest.fn()} onAreaModified={jest.fn()} />,
+    );
+
+    expect(mockView.fit).not.toHaveBeenCalled();
   });
 });
