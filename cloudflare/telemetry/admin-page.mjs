@@ -62,7 +62,8 @@ function el(tag,props,kids){let n=document.createElement(tag);Object.keys(props|
 function sv(tag,attrs){let n=document.createElementNS(SVGNS,tag);Object.keys(attrs||{}).forEach(function(k){if(k==='text')n.textContent=attrs[k];else n.setAttribute(k,attrs[k]);});return n;}
 function fmt(n){return Number(n||0).toLocaleString();}
 function words(s){return String(s).replace(/_/g,' ').replace(/^./,function(c){return c.toUpperCase();});}
-function eventLabel(name){return ({forecast_created:'New cycle started',first_shape_drawn:'First shape drawn',mesoscale_workspace_opened:'Mesoscale workspace opened',winter_workspace_opened:'Winter workspace opened',winter_window_created:'Winter window created',winter_area_drawn:'Winter area drawn',winter_exported:'Winter export',winter_sample_loaded:'Winter sample loaded',winter_layout_used:'Winter layout used'})[name]||words(name);}
+function eventLabel(name){return ({forecast_created:'New cycle started',first_shape_drawn:'First shape drawn',mesoscale_workspace_opened:'Mesoscale workspace opened',winter_workspace_opened:'Winter workspace opened',winter_window_created:'Winter window created',winter_area_drawn:'Winter area drawn',winter_exported:'Winter export',winter_sample_loaded:'Winter sample loaded',winter_layout_used:'Winter layout used'desktop_launch:'Desktop app launched'})[name]||words(name);}
+function platformLabel(name){return ({web:'Web','desktop-windows':'Desktop (Windows)','desktop-linux':'Desktop (Linux)','desktop-mac':'Desktop (macOS)','desktop-other':'Desktop (other)'})[name]||name;}
 let KNOWN_FAILURES={401:'Your Access session ended or you are not allowed here. Reload the page to sign in again.',403:'Your Access session ended or you are not allowed here. Reload the page to sign in again.'};
 function failure(status,body){if(KNOWN_FAILURES[status])return new Error(KNOWN_FAILURES[status]);
   if(status===503)return new Error('Not configured yet: '+(body.error||'the service needs its Cloudflare settings.'));
@@ -93,15 +94,24 @@ function renderOverview(o){let t=$('tiles');t.textContent='';let td=today();
 function cmpVersion(a,b){let pa=String(a).split('-'),pb=String(b).split('-');let c=pb[0].localeCompare(pa[0],undefined,{numeric:true});if(c)return c;if(!pa[1]&&pb[1])return -1;if(pa[1]&&!pb[1])return 1;return String(pb[1]||'').localeCompare(String(pa[1]||''),undefined,{numeric:true});}
 function versionsOf(rows){let m={};rows.forEach(function(r){m[r.version]=true;});return Object.keys(m).sort(cmpVersion);}
 function renderEvents(rows){let host=$('events');host.textContent='';
-  if(!rows.length){note(host,'No feature events yet. They appear after people choose Allow in the Help improve GFC prompt.');renderVersions([]);return;}
+  if(!rows.length){note(host,'No feature events yet. They appear after people choose Allow in the Help improve GFC prompt.');renderVersions([]);renderPlatforms([]);return;}
   let sel=$('version');let current=state.version;sel.textContent='';sel.appendChild(el('option',{value:'',text:'All versions'}));versionsOf(rows).forEach(function(x){sel.appendChild(el('option',{value:x,text:x}));});sel.value=current;if(sel.value!==current){state.version='';sel.value='';}
   let shown=state.version?rows.filter(function(r){return r.version===state.version;}):rows;
+  renderPlatforms(shown);
   let byEvent=group(shown,function(r){return r.event;});
   let top=barList(byEvent,{limit:20,label:eventLabel});host.appendChild(top);
   host.appendChild(el('div',{class:'sub-title note',text:'Open an event to see its details'}));
   byEvent.slice(0,20).forEach(function(e){let details=group(shown.filter(function(r){return r.event===e.name&&r.detail;}),function(r){return r.detail;});if(!details.length)return;
     let d=el('details',{class:'ev'},[el('summary',{text:eventLabel(e.name)+' \\u00b7 '+fmt(e.count)}),el('div',{class:'sub'},[barList(details,{limit:12})])]);host.appendChild(d);});
   renderVersions(rows);}
+// Rows without a platform are from before the marker existed, so they count as web.
+function renderPlatforms(rows){let host=$('platforms');host.textContent='';if(!rows.length){note(host,'Desktop counts appear here after opted-in people use the app.');return;}
+  let norm=rows.map(function(r){return {event:r.event,count:r.count,platform:r.platform||'web'};});
+  host.appendChild(barList(group(norm,function(r){return r.platform;}),{label:platformLabel}));
+  let desktop=norm.filter(function(r){return r.platform!=='web';});
+  if(!desktop.length){host.appendChild(el('p',{class:'note',text:'No desktop app events in this period.'}));return;}
+  host.appendChild(el('p',{class:'note',text:'Desktop app events by feature'}));
+  host.appendChild(barList(group(desktop,function(r){return r.event;}),{label:eventLabel}));}
 function renderVersions(rows){let host=$('versions');host.textContent='';if(!rows.length){note(host,'Counts per app version will show here, so you can compare before and after a release.');return;}
   let versions=versionsOf(rows).slice(0,6);let events=group(rows,function(r){return r.event;}).slice(0,10);
   let table=el('table',{class:'ver'});let head=el('tr',{},[el('th',{text:'Event'})]);versions.forEach(function(x){head.appendChild(el('th',{text:x}));});table.appendChild(head);
@@ -115,7 +125,9 @@ function load(){setError('');let jobs=[
   ['/admin/events',function(b){renderEvents(b.data||[]);},'events'],
   ['/admin/pages',function(b){renderPages(b.data||[]);},'pages'],
   ['/admin/locations',function(b){renderLocations(b.data||[]);},'locations']];
-  jobs.forEach(function(j){api(j[0]).then(j[1]).catch(function(e){if(j[2]==='tiles'){setError(e.message);}else{note($(j[2]),e.message);}});});}
+  jobs.forEach(function(j){api(j[0]).then(j[1]).catch(function(e){if(j[2]==='tiles'){setError(e.message);}else{note($(j[2]),e.message);}
+    // The Desktop card reads the events rows, so a failed events request must replace its old counts too.
+    if(j[2]==='events'){note($('platforms'),e.message);}});});}
 function init(){$('days').addEventListener('change',function(e){let d=Number(e.target.value);state.days=[7,30,90].indexOf(d)>=0?d:30;load();});
   $('version').addEventListener('change',function(e){state.version=e.target.value;load();});
   $('refresh').addEventListener('click',load);load();}
@@ -158,6 +170,11 @@ export function renderUsagePage(nonce) {
     <p class="lede">Only from people who chose Allow, so these are a sample, not total usage.</p>
     <div class="controls tight"><select id="version" aria-label="App version"><option value="">All versions</option></select></div>
     <div id="events"><p class="note">Loading&hellip;</p></div>
+  </section>
+  <section class="card">
+    <h2>Desktop app</h2>
+    <p class="lede">Opted-in events by platform, from the same sample as feature usage. A desktop launch counts once per window.</p>
+    <div id="platforms"><p class="note">Loading&hellip;</p></div>
   </section>
   <div class="cols">
     <section class="card"><h2>Pages</h2><p class="lede">Page views from opted-in visitors.</p><div id="pages"><p class="note">Loading&hellip;</p></div></section>
