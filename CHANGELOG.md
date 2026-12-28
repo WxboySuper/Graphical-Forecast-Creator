@@ -59,6 +59,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
 - **Usage digest splits live and beta:** The daily usage digest headlines live visitors, active users, features and pages, and adds a short beta section, so beta traffic no longer inflates the live numbers. Days before this change still mix both.
 
+- **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
 - **No second subscription:** If your Premium subscription is still open (including past due or paused), starting a new upgrade now says you already have a subscription and points you to Manage Subscription, instead of opening a second checkout. Accounts whose subscription has ended can still subscribe.

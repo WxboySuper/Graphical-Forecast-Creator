@@ -77,3 +77,32 @@ test('a token claiming the Clerk issuer without a signature from the configured 
   const forged = `${encode({ alg: 'RS256', typ: 'JWT', kid: 'x' })}.${encode({ iss: CLERK_ISSUER, azp: 'https://beta.gfcweather.com', sub: 'user_x', exp: Math.floor(Date.now() / 1000) + 600 })}.AAAA`;
   assert.equal(await verifyToken(forged, clerkEnv(key.publicPem)), null);
 });
+
+test('a comma-separated key list trusts beta and production instances, and escaped PEM newlines still parse', async () => {
+  const beta = await clerkSigningKey();
+  const production = await clerkSigningKey();
+  const bothKeys = clerkEnv([beta.publicPem, production.publicPem].join(','));
+  assert.equal((await verifyToken(await clerkSessionToken({}, production), bothKeys))?.sub, 'user_clerk_123');
+  const escaped = clerkEnv(beta.publicPem.replaceAll('\n', '\\n'));
+  assert.equal((await verifyToken(await clerkSessionToken({}, beta), escaped))?.sub, 'user_clerk_123');
+});
+
+test('feedback and telemetry Workers accept the beta and app origins, and ship the Clerk settings keys', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const readVars = async (file) => {
+    const text = (await readFile(new URL(file, import.meta.url), 'utf8')).replace(/^\s*\/\/.*$/gm, '');
+    return JSON.parse(text).vars;
+  };
+  const origins = ['https://beta.gfcweather.com', 'https://app.gfcweather.com'];
+  const feedback = await readVars('./wrangler.feedback.jsonc');
+  const telemetry = await readVars('./wrangler.telemetry.jsonc');
+  for (const origin of origins) {
+    assert.ok(feedback.FEEDBACK_ALLOWED_ORIGINS.split(',').includes(origin), `feedback CORS allow-list is missing ${origin}`);
+    assert.ok(telemetry.TELEMETRY_ALLOWED_ORIGINS.split(',').includes(origin), `telemetry CORS allow-list is missing ${origin}`);
+  }
+  for (const vars of [feedback, telemetry]) {
+    assert.equal(typeof vars.CLERK_JWT_KEY, 'string');
+    assert.equal(typeof vars.CLERK_ISSUER, 'string');
+    for (const origin of origins) assert.ok(vars.CLERK_AUTHORIZED_PARTIES.split(',').includes(origin), `CLERK_AUTHORIZED_PARTIES is missing ${origin}`);
+  }
+});

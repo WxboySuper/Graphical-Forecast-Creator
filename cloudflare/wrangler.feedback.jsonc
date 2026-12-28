@@ -10,6 +10,9 @@
   "vars": {
     "DISCORD_PING_USER_ID": "525942394986823685",
     "FIREBASE_PROJECT_ID": "graphical-forecast-creator",
+    "CLERK_ISSUER": "",
+    "CLERK_JWT_KEY": "",
+    "CLERK_AUTHORIZED_PARTIES": "https://beta.gfcweather.com,https://app.gfcweather.com",
     "CF_ACCESS_TEAM_DOMAIN": "mute-pine-62f8.cloudflareaccess.com",
     "CF_ACCESS_AUD": "a76998abf2df466ed7365845106b88cc51c361aa297f7063e54a09dbd1d07466",
     "FEEDBACK_ADMIN_ORIGIN": "https://feedback.gfcweather.com",

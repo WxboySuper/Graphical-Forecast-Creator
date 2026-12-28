@@ -10,6 +10,8 @@ const toPem = (label, der) => {
 
 export const CLERK_ISSUER = 'https://clerk.clerk-test.example';
 export const CLERK_KID = 'ins_clerk_test_key';
+/** Header category Clerk stamps on session tokens; @clerk/backend rejects tokens without it. */
+export const CLERK_SESSION_CATEGORY = 'cl_B7d4PD111AAA';
 
 /** Generates a fresh RS256 key pair and its PEM SPKI public key, as shown in the Clerk dashboard. */
 export async function clerkSigningKey() {
@@ -39,7 +41,7 @@ export async function clerkSessionToken(overrides = {}, key) {
     ...overrides,
   };
   for (const [name, value] of Object.entries(claims)) if (value === undefined) delete claims[name];
-  const message = `${encode({ alg: 'RS256', typ: 'JWT', kid: CLERK_KID })}.${encode(claims)}`;
+  const message = `${encode({ alg: 'RS256', typ: 'JWT', kid: CLERK_KID, cat: CLERK_SESSION_CATEGORY })}.${encode(claims)}`;
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key.privateKey, new TextEncoder().encode(message));
   return `${message}.${Buffer.from(signature).toString('base64url')}`;
 }

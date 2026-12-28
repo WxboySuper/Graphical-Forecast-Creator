@@ -1,3 +1,5 @@
+import { verifyToken as verifyClerkJwt } from '@clerk/backend';
+
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 /** Tolerated clock skew between Google's token issuer and the Worker. */
 const CLOCK_LEEWAY_SECONDS = 60;
@@ -134,9 +136,48 @@ export async function verifyRs256Token(token, env, url) {
   }
 }
 
+/** The issuer claim as the token states it, before any signature check. Only used to choose a verifier. */
+const unverifiedIssuer = (token) => parseToken(token)?.claims?.iss;
+
+/** Splits a comma-separated config value into trimmed, non-empty entries. */
+const splitList = (value) => String(value ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+
+/**
+ * Public Clerk settings from wrangler vars. Every value is public: PEM public keys from the Clerk dashboard,
+ * issuers (`https://<clerk frontend domain>`) and the frontend origins Clerk may issue sessions to.
+ * Each is a comma-separated list so beta and production instances can both be trusted by one Worker.
+ */
+function clerkSettings(env) {
+  const settings = {
+    jwtKeys: splitList(String(env.CLERK_JWT_KEY ?? '').replaceAll('\\n', '\n')),
+    issuers: splitList(env.CLERK_ISSUER),
+    parties: splitList(env.CLERK_AUTHORIZED_PARTIES),
+  };
+  return settings.jwtKeys.length && settings.issuers.length && settings.parties.length ? settings : null;
+}
+
+/**
+ * Verifies a Clerk session token with the instance's public key (networkless), pinned to the configured issuers and
+ * authorized frontend origins. Returns null when Clerk is not configured or the token is not a valid Clerk session.
+ */
+async function verifyClerkSession(token, env) {
+  const settings = clerkSettings(env);
+  if (!settings) return null;
+  try {
+    const claims = await verifyClerkJwt(token, { jwtKey: settings.jwtKeys, issuer: settings.issuers, authorizedParties: settings.parties });
+    return typeof claims?.sub === 'string' && claims.sub.length > 0 ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Accepts a Firebase ID token (the live 2.x app) or a Clerk session token (beta and v3). The token's stated issuer
+ * picks the verifier; each verifier still checks the signature, so a forged issuer gains nothing.
+ */
 export async function verifyToken(token, env) {
   const project = env.FIREBASE_PROJECT_ID;
-  if (!project) return null;
+  if (!project || unverifiedIssuer(token) !== `https://securetoken.google.com/${project}`) return verifyClerkSession(token, env);
   try {
     const verified = await verifySignatureSafe(token, env, JWKS_URL);
     return verified && claimsAreValid(verified.claims, project, verified.now) ? verified.claims : null;
