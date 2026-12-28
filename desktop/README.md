@@ -40,6 +40,7 @@ Installers: `pnpm run dist:win` or `pnpm run dist:linux` (Linux builds need Linu
 `pnpm run dist:appx` builds only the appx target, into `desktop/dist/`. The `appx:` block in `electron-builder.yml` holds **placeholder** identity values (`REPLACE-…`). Replace them with the product identity and publisher from Partner Center before any Store submission. The exe, AppImage and dmg builds do not read that block.
 - Store version numbers come from the app version (`3.0.0-beta.87` becomes `3.0.87.0`). When passing `-c.extraMetadata.version`, set `GFC_APPX_VERSION` to the same value.
 - Real identity values go on the command line (`-c.appx.identityName=…`, `-c.appx.publisher=…`, `-c.appx.publisherDisplayName=…`), not in the repository.
+- Each beta release builds the package and attaches it to its `v<version>` release, using the `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and `MSIX_PUBLISHER_DISPLAY_NAME` secrets.
 
 - The build is unsigned. Install it locally with Developer Mode on, by registering the unpacked package (not by double-clicking the `.appx`): unzip the `.appx` into a folder, then `Add-AppxPackage -Register "<folder>\AppxManifest.xml"`. The exe is named `GraphicalForecastCreator.exe` in the appx only, because makeappx stores spaces in file names as `%20`, which breaks the manifest's executable path. The exe builds keep their name.
 - Store packages (`process.windowsStore`) never check for or install updates themselves, and the More menu hides Check for updates and Update channel. Windows updates the package.
