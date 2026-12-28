@@ -14,6 +14,8 @@ jest.mock("./openLayersMapStyles", () => ({
 
 jest.mock("../../store/forecastSlice", () => ({
   updateCustomFeature: jest.fn((payload: unknown) => ({ type: "custom", payload })),
+  updateCustomFeatureForCycle: jest.fn((payload: unknown) => ({ type: "customForCycle", payload })),
+  removeCustomFeatureForCycle: jest.fn((payload: unknown) => ({ type: "removeCustomForCycle", payload })),
   updateFeature: jest.fn((payload: unknown) => ({ type: "feature", payload })),
 }));
 
@@ -59,7 +61,7 @@ describe("handleModifiedFeatures", () => {
     expect(trimStoredOutlookFeature).toHaveBeenCalledWith(updated);
     expect(mockedUpdateFeature).toHaveBeenCalledWith({ feature: trimmed, day: 1 });
     expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(mockedUpdateCustom).toHaveBeenCalledWith(trimmed);
+    expect(mockedUpdateCustom).not.toHaveBeenCalled();
   });
 
   test("skips categorical features derived from auto-generation", async () => {
@@ -108,12 +110,45 @@ describe("handleModifiedFeatures", () => {
     await flush();
 
     expect(trimStoredOutlookFeature).toHaveBeenCalledWith(updated);
-    expect(mockedUpdateCustom).toHaveBeenCalledWith(updated);
+    expect(mockedUpdateCustom).toHaveBeenCalledWith(trimmed);
     expect(dispatch).toHaveBeenCalledWith({
       type: "customForCycle",
       payload: { feature: trimmed, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 },
     });
     expect(mockedUpdateFeature).not.toHaveBeenCalled();
+  });
+
+  test("keeps a custom edit on its original day and cycle while trim is pending", async () => {
+    const feature = stubFeature();
+    const updated = {
+      type: "Feature",
+      id: "custom-1",
+      geometry: { type: "Polygon", coordinates: [[[0, 0], [2, 0], [2, 2], [0, 0]]] },
+      properties: { customLayerId: "layer-1", categoryId: "cat-1", title: "Snow" },
+    };
+    mockedToUpdatedCustom.mockReturnValue(updated);
+    let resolveTrim: ((result: typeof updated) => void) | undefined;
+    const trimStoredOutlookFeature = jest.fn(() => new Promise<typeof updated>((resolve) => { resolveTrim = resolve; }));
+    const dispatch = jest.fn();
+    const options = {
+      currentDay: 1 as const,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
+      dispatch,
+      trimStoredOutlookFeature,
+    };
+
+    handleModifiedFeatures([feature], false, options);
+    options.currentDay = 2 as never;
+    options.cycleDate = "2026-07-18";
+    options.cycleGeneration = 3;
+    resolveTrim?.(updated);
+    await flush();
+
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "customForCycle",
+      payload: { feature: updated, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 },
+    });
   });
 
   test("keeps the edited custom geometry and reports a failure when trimmed output is invalid", async () => {
@@ -143,7 +178,7 @@ describe("handleModifiedFeatures", () => {
 
     await flush();
 
-    expect(mockedUpdateCustom).not.toHaveBeenCalled();
+    expect(mockedUpdateCustom).toHaveBeenCalledWith(updated);
     expect(dispatch).toHaveBeenCalledWith({
       type: "customForCycle",
       payload: { feature: updated, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 },

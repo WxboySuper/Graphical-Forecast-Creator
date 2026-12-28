@@ -13,11 +13,13 @@ import reducer, {
   createOutlookUpdate,
   moveCustomCategory,
   removeCustomFeature,
+  removeCustomFeatureForCycle,
   redoLastEdit,
   saveCurrentCycle,
   startFromPreviousCycle,
   undoLastEdit,
   updateCustomFeature,
+  updateCustomFeatureForCycle,
   updateCustomLayerLabel,
   updateCustomCategory,
   startBlankCycle,
@@ -90,6 +92,33 @@ describe('custom layer forecast state', () => {
 
     state = reducer(state, undoLastEdit());
     expect(state.forecastCycle.days[1]!.customLayers!.layers[0]!.features[0]!.geometry).toEqual(feature().geometry);
+  });
+
+  test('cycle-bound custom edits stay on their originating day and empty edits can be undone', () => {
+    let state = reducer(undefined, addCustomLayer(layer()));
+    state = reducer(state, addCustomFeature(feature()));
+    state = reducer(state, updateCustomFeatureForCycle({
+      feature: { ...feature(), geometry: { type: 'Polygon', coordinates: [[[0, 0], [.5, 0], [.5, .5], [0, 0]]] } as Polygon },
+      day: 1,
+      cycleDate: state.forecastCycle.cycleDate,
+      cycleGeneration: state.cycleGeneration,
+    }));
+    const cycleDate = state.forecastCycle.cycleDate;
+    const cycleGeneration = state.cycleGeneration;
+    state = reducer(state, { type: 'forecast/setForecastDay', payload: 2 });
+    const dayTwoBefore = state.forecastCycle.days[2]?.customLayers;
+    state = reducer(state, removeCustomFeatureForCycle({
+      layerId: 'layer-1',
+      featureId: 'custom-1',
+      day: 1,
+      cycleDate,
+      cycleGeneration,
+    }));
+
+    expect(state.forecastCycle.days[1]!.customLayers!.layers[0].features).toHaveLength(0);
+    expect(state.forecastCycle.days[2]?.customLayers).toEqual(dayTwoBefore);
+    state = reducer(state, undoLastEdit());
+    expect(state.forecastCycle.days[1]!.customLayers!.layers[0].features).toHaveLength(1);
   });
 
   test('removes a custom feature without changing severe outlook maps', () => {
