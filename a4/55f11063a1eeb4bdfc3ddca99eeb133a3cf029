@@ -1,0 +1,19 @@
+server/nginx-security-headers.test.js
+  s_6a10e47e3029e0::t_e544fa84fcdfc2 10,14-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a455f11063a1eeb4bdfc3ddca99eeb133a3cf029",
+  "prompts": {},
+  "sessions": {
+    "s_6a10e47e3029e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ba49-a1eb-70f3-aab7-29e0bb4a4de1",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
