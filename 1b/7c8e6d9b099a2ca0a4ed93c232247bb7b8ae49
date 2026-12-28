@@ -1,0 +1,63 @@
+CHANGELOG.md
+  s_6a063d2a467b33::t_7f1739e824981d 27,69-70
+cloudflare/telemetry-worker.test.mjs
+  s_6a063d2a467b33::t_20c57035761fd0 344
+cloudflare/telemetry/admin-page.mjs
+  s_6a063d2a467b33::t_cac0355f03269f 65
+cloudflare/telemetry/events.mjs
+  s_6a063d2a467b33::t_5d406d14345c49 15
+docs/workflow-analytics.md
+  s_6a063d2a467b33::t_57b840e027e6c9 7
+src/lib/telemetry/events.ts
+  s_6a063d2a467b33::t_fe8fe5e41c5d80 16
+src/lib/telemetry/index.test.ts
+  s_6a063d2a467b33::t_6cecb2d7be198a 51
+src/pages/AccountActivityCard.test.tsx
+  s_6a063d2a467b33::t_0a47f8866e32b1 1-99
+src/pages/AccountActivityCard.tsx
+  s_6a063d2a467b33::t_6b4f28a48b5e6e 1-172
+src/pages/AccountDashboard.test.tsx
+  s_6a063d2a467b33::t_ac549d082eb76a 1-203
+src/pages/AccountDashboard.tsx
+  s_6a063d2a467b33::t_710c5de5342624 12,17,19-21,24-34,80-99,101-118,121,131-156,165,173-178
+src/pages/AccountPage.css
+  s_6a063d2a467b33::t_eec4661f43002a 447-475
+src/pages/HomePage.css
+  s_6a063d2a467b33::t_fa54e4afbe96a3 1712-1740
+src/pages/accountCloudSightings.test.ts
+  s_6a063d2a467b33::t_cdc4fae8d6ba7a 1-51
+src/pages/accountCloudSightings.ts
+  s_6a063d2a467b33::t_21ebed5e091324 1-64
+src/pages/accountForecastHistory.test.ts
+  s_6a063d2a467b33::t_249222dc12c47c 1-166
+src/pages/accountForecastHistory.ts
+  s_6a063d2a467b33::t_eac460bf6443e2 1-152
+src/pages/activityGridNavigation.test.ts
+  s_6a063d2a467b33::t_d8674b7f256143 1-36
+src/pages/activityGridNavigation.ts
+  s_6a063d2a467b33::t_73c8215b727fb5 1-24
+src/pages/home/AIDisclosure.test.tsx
+  s_6a063d2a467b33::t_2a8c0fa798b04c 1-79
+src/pages/home/AIDisclosure.tsx
+  s_6a063d2a467b33::t_b8ccaf407a5d5e 3-31,34-57,61-80
+src/pages/home/HomeConceptPage.tsx
+  s_6a063d2a467b33::t_9a7e66d10f42bb 31,468,588
+src/pages/home/HomePage.test.tsx
+  s_6a063d2a467b33::t_7f8533dd566b5f 102-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b7c8e6d9b099a2ca0a4ed93c232247bb7b8ae49",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
