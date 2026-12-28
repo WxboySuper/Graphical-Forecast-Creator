@@ -11,6 +11,7 @@ import { toUpdatedCustomFeature, toUpdatedGeoJsonFeature } from "./openLayersMap
 import { removeCustomFeatureForCycle, updateCustomFeatureForCycle, updateFeature } from "../../store/forecastSlice";
 import type { DayType } from "../../types/outlooks";
 import { isCustomPolygonFeature } from "../../lib/customFeatureValidation";
+import type { CustomPolygonFeature } from "../../types/customProducts";
 
 type FeatureAction = ReturnType<typeof updateFeature> | ReturnType<typeof updateCustomFeatureForCycle> | ReturnType<typeof removeCustomFeatureForCycle>;
 
@@ -21,6 +22,35 @@ export interface ModifiedFeatureHandlerOptions {
   dispatch: (action: FeatureAction) => unknown;
   trimStoredOutlookFeature: (feature: GeoJsonFeature) => Promise<GeoJsonFeature>;
 }
+
+const applyCustomFeatureEdit = async (
+  customFeature: CustomPolygonFeature,
+  { currentDay, cycleDate, cycleGeneration, dispatch, trimStoredOutlookFeature }: ModifiedFeatureHandlerOptions,
+): Promise<void> => {
+  const trimmedFeature = await trimStoredOutlookFeature(customFeature);
+  if (trimmedFeature.geometry == null) {
+    dispatch(removeCustomFeatureForCycle({
+      layerId: String(customFeature.properties?.customLayerId),
+      featureId: String(customFeature.id),
+      day: currentDay,
+      cycleDate,
+      cycleGeneration,
+    }));
+    return;
+  }
+
+  const isValidTrimmedFeature = isCustomPolygonFeature(trimmedFeature, customFeature.properties.customLayerId);
+  if (!isValidTrimmedFeature) {
+    captureException(new Error("Custom polygon trim output failed validation; the edited geometry was kept."), {
+      tags: { featureOperation: "trim-custom-edit" },
+      extra: { failedCount: 1 },
+    });
+  }
+  const feature = isValidTrimmedFeature
+    ? trimmedFeature
+    : customFeature;
+  dispatch(updateCustomFeatureForCycle({ feature, day: currentDay, cycleDate, cycleGeneration }));
+};
 
 export const handleModifiedFeatures = (
   features: OLFeature<Geometry>[],
@@ -36,26 +66,13 @@ export const handleModifiedFeatures = (
         if (!isCategorical) {
           const customFeature = toUpdatedCustomFeature(feature, format);
           if (customFeature) {
-            const trimmedFeature = await trimStoredOutlookFeature(customFeature);
-            if (trimmedFeature.geometry == null) {
-              dispatch(removeCustomFeatureForCycle({
-                layerId: customFeature.properties.customLayerId,
-                featureId: String(customFeature.id),
-                day: currentDay,
-                cycleDate,
-                cycleGeneration,
-              }));
-              return;
-            }
-            if (isCustomPolygonFeature(trimmedFeature, customFeature.properties.customLayerId)) {
-              dispatch(updateCustomFeatureForCycle({ feature: trimmedFeature, day: currentDay, cycleDate, cycleGeneration }));
-            } else {
-              captureException(new Error("Custom polygon trim output failed validation; the edited geometry was kept."), {
-                tags: { featureOperation: "trim-custom-edit" },
-                extra: { failedCount: 1 },
-              });
-              dispatch(updateCustomFeatureForCycle({ feature: customFeature, day: currentDay, cycleDate, cycleGeneration }));
-            }
+            await applyCustomFeatureEdit(customFeature, {
+              currentDay,
+              cycleDate,
+              cycleGeneration,
+              dispatch,
+              trimStoredOutlookFeature,
+            });
             return;
           }
         }
