@@ -14,7 +14,7 @@ import AccessibleMapViewport from '../../Map/AccessibleMapViewport';
 import { createAccessibleMapConfig } from '../../Map/accessibleMapConfig';
 import { loadOpenFreeMapLayerGroups } from '../../Map/openLayersMapStyles';
 import { AreaLayer } from './WinterAreaLayer';
-import { getWinterOpeningBounds, WINTER_OPENING_VIEW, type CanvasBounds } from './winterModel';
+import { getWinterOpeningBounds, hasWinterOpeningAreas, WINTER_OPENING_VIEW, type CanvasBounds } from './winterModel';
 import type { WinterForecastDoc, WinterTool } from './winterTypes';
 
 const WINTER_CENTER = fromLonLat([
@@ -63,7 +63,7 @@ const mountWinterMap = (
   openingDoc: WinterForecastDoc,
   onReady: (map: OLMap | null) => void,
 ): (() => void) => {
-  const openingBounds = getWinterOpeningBounds(openingDoc);
+  const openingBounds = getWinterOpeningBounds(openingDoc, openingDoc.activeWindowId);
   // No view extent or zoom limits: the map pans and zooms like the Severe map.
   const map = new OLMap(
     createAccessibleMapConfig({
@@ -114,12 +114,33 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
   const mapRef = useRef<OLMap | null>(null);
   const onMapReadyRef = useRef(onMapReady);
   const [readyMap, setReadyMap] = useState<OLMap | null>(null);
-  // The map opens on the forecast as it was when it mounted; later edits do not re-frame it.
+  // The map opens on the forecast as it was when it mounted.
   const openingDocRef = useRef(doc);
+  // Saved areas often arrive after mount. Frame on them once, unless the user already used the map.
+  const framedOnAreasRef = useRef(false);
+  const userUsedMapRef = useRef(false);
 
   useEffect(() => {
     onMapReadyRef.current = onMapReady;
   }, [onMapReady]);
+
+  useEffect(() => {
+    if (!readyMap) return undefined;
+    const markUserUse = () => { userUsedMapRef.current = true; };
+    readyMap.on('pointerdrag', markUserUse);
+    readyMap.on('click', markUserUse);
+    return () => {
+      readyMap.un('pointerdrag', markUserUse);
+      readyMap.un('click', markUserUse);
+    };
+  }, [readyMap]);
+
+  useEffect(() => {
+    if (!readyMap || framedOnAreasRef.current || userUsedMapRef.current) return;
+    if (!hasWinterOpeningAreas(doc, doc.activeWindowId) || !hasPositiveSize(readyMap)) return;
+    framedOnAreasRef.current = true;
+    fitToOpeningBounds(readyMap, getWinterOpeningBounds(doc, doc.activeWindowId));
+  }, [readyMap, doc]);
 
   useEffect(() => {
     if (!targetRef.current) return undefined;

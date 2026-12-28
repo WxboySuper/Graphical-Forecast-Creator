@@ -127,6 +127,7 @@ describe('winterModel', () => {
     expect(getWinterOpeningBounds(createBlankDoc(), null)).toEqual(WINTER_OPENING_VIEW);
 
     const doc = createBlankDoc();
+    doc.layers.push({ ...createExampleDoc().layers[0], id: 'layer-florida', visible: true });
     const floridaRing: Array<[number, number]> = [[-82, 27], [-80, 27], [-80, 29], [-82, 29], [-82, 27]];
     doc.areas.push({
       id: 'florida',

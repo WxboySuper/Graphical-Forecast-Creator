@@ -97,13 +97,24 @@ const canvasRingsForArea = (area: WinterArea, bounds: CanvasBounds): Array<Array
 export const canvasPointsForArea = (area: WinterArea, bounds: CanvasBounds = WINTER_CANVAS_FRAME): Array<[number, number]> =>
   canvasPointsForRing(area.geometry.coordinates?.[0] ?? [], bounds);
 
+/** Areas that count toward the opening frame: the active window (plus unwindowed areas) on visible layers. */
+const openingAreas = (doc: WinterForecastDoc, windowId: string | null): WinterArea[] => {
+  const visibleLayerIds = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id));
+  return doc.areas.filter((area) =>
+    (area.windowId === null || area.windowId === windowId) && visibleLayerIds.has(area.layerId));
+};
+
+/** True when the active window has at least one visible area to frame the map on. */
+export const hasWinterOpeningAreas = (doc: WinterForecastDoc, windowId: string | null): boolean =>
+  openingAreas(doc, windowId).length > 0;
+
 /**
- * Opening frame for the Winter map: the continental US, or the extent of every area
- * in the forecast plus a margin when there are areas. The map is not limited to it.
+ * Opening frame for the Winter map: the continental US, or the extent of the active
+ * window's visible areas plus a margin when there are any. The map is not limited to it.
  */
-export const getWinterOpeningBounds = (doc: WinterForecastDoc): CanvasBounds => {
+export const getWinterOpeningBounds = (doc: WinterForecastDoc, windowId: string | null): CanvasBounds => {
   const extent = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity };
-  for (const area of doc.areas) {
+  for (const area of openingAreas(doc, windowId)) {
     for (const ring of area.geometry.coordinates ?? []) {
       for (const position of ring) {
         extent.west = Math.min(extent.west, position[0]);

@@ -21,8 +21,11 @@ export const centerBoxPolygon = (map: OLMap): Polygon | null => {
   const size = map.getSize();
   if (!size) return null;
   const [viewWest, viewSouth, viewEast, viewNorth] = map.getView().calculateExtent(size);
-  const west = mercatorXToLon(viewWest);
-  const east = mercatorXToLon(viewEast);
+  // A view wider than about 720 degrees would push the box past the antimeridian,
+  // where isValidPolygon rejects it. Clamp longitude only; the box still follows the view.
+  const clampLon = (lon: number): number => Math.max(-180, Math.min(180, lon));
+  const west = clampLon(mercatorXToLon(viewWest));
+  const east = clampLon(mercatorXToLon(viewEast));
   const south = mercatorYToLat(viewSouth);
   const north = mercatorYToLat(viewNorth);
   if (east <= west || north <= south) return null;

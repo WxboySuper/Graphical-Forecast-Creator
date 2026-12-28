@@ -19,6 +19,7 @@ const mockMapInstance = {
   removeLayer: jest.fn(),
   setTarget: jest.fn(),
   on: jest.fn(),
+  un: jest.fn(),
 };
 
 jest.mock('ol/Map', () => jest.fn(() => mockMapInstance));
@@ -112,9 +113,9 @@ describe('WinterMap', () => {
       <WinterMap doc={createBlankDoc()} activeWindowId={null} selectedAreaId={null} tool="select"
         onSelectArea={jest.fn()} onAreaDrawn={jest.fn()} onAreaModified={jest.fn()} />,
     );
-    const pointerDown = jest.mocked(mockMapInstance.on).mock.calls.find(([type]) => type === 'pointerdown')?.[1] as () => void;
-    expect(pointerDown).toBeDefined();
-    pointerDown();
+    const userUse = jest.mocked(mockMapInstance.on).mock.calls.find(([type]) => type === 'pointerdrag')?.[1] as () => void;
+    expect(userUse).toBeDefined();
+    userUse();
     mockView.fit.mockClear();
 
     rerender(
