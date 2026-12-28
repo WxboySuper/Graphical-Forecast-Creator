@@ -3,8 +3,9 @@
  * day, weeks as columns (Sunday first), darker for more forecasts that day.
  * Counts come from accountForecastHistory, so a forecast saved both ways is one.
  */
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { trackEvent } from "../lib/telemetry";
 import { getLocalCalendarDate } from "../utils/localDate";
 import type { AccountForecastHistory } from "./accountForecastHistory";
 
@@ -71,6 +72,9 @@ const LEGEND_LEVELS = [0, 1, 2, 3, 4];
 export const AccountActivityCard: React.FC<{ history: AccountForecastHistory; includesCloud: boolean }> = ({ history, includesCloud }) => {
   const weeks = useMemo(() => buildActivityWeeks(new Date(), history.countsByDate), [history.countsByDate]);
   const [readout, setReadout] = useState(DEFAULT_READOUT);
+  useEffect(() => {
+    trackEvent("account_activity_viewed");
+  }, []);
   const columns = { gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` };
   const activeDays = weeks.reduce((total, week) => total + week.days.filter((day) => day?.count).length, 0);
 
