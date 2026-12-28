@@ -10,6 +10,7 @@ import type { Feature as GeoJsonFeature } from "geojson";
 import { toUpdatedCustomFeature, toUpdatedGeoJsonFeature } from "./openLayersMapStyles";
 import { updateCustomFeature, updateFeature } from "../../store/forecastSlice";
 import type { DayType } from "../../types/outlooks";
+import { isCustomPolygonFeature } from "../../lib/customFeatureValidation";
 
 type FeatureAction = ReturnType<typeof updateFeature> | ReturnType<typeof updateCustomFeature>;
 
@@ -33,7 +34,15 @@ export const handleModifiedFeatures = (
         if (!isCategorical) {
           const customFeature = toUpdatedCustomFeature(feature, format);
           if (customFeature) {
-            dispatch(updateCustomFeature(customFeature));
+            const trimmedFeature = await trimStoredOutlookFeature(customFeature);
+            if (isCustomPolygonFeature(trimmedFeature, customFeature.properties.customLayerId)) {
+              dispatch(updateCustomFeature(trimmedFeature));
+            } else {
+              captureException(new Error("Custom polygon trim output failed validation; the edited geometry was kept."), {
+                tags: { featureOperation: "trim-custom-edit" },
+              });
+              dispatch(updateCustomFeature(customFeature));
+            }
             return;
           }
         }

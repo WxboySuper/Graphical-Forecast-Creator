@@ -10,6 +10,7 @@ import type Geometry from "ol/geom/Geometry";
 import type { Feature as GeoJsonFeature, GeoJsonProperties, MultiPolygon, Polygon } from "geojson";
 import { v4 as uuidv4 } from "uuid";
 import { addCustomFeature, addFeature } from "../../store/forecastSlice";
+import { isCustomPolygonFeature } from "../../lib/customFeatureValidation";
 import type { DayType } from "../../types/outlooks";
 import type { CustomCategoryTemplate, OneOffCustomLayer } from "../../types/customProducts";
 import type { LandMaskStrategy } from "../../utils/outlookPolygonMasking/types";
@@ -58,7 +59,23 @@ export const handleForecastDrawEnd = (
         options.customMode,
       );
       if (customFeature) {
-        options.dispatch(addCustomFeature(customFeature));
+        const trimmedGeometry = await options.trimGeometryForAutoDraw(
+          customFeature.geometry,
+          options.trimStrategy,
+          options.trimAutoOnDraw,
+          options.trimPreviewOnly,
+        );
+        if (!trimmedGeometry) return;
+
+        const trimmedFeature = { ...customFeature, geometry: trimmedGeometry };
+        if (isCustomPolygonFeature(trimmedFeature, customFeature.properties.customLayerId)) {
+          options.dispatch(addCustomFeature(trimmedFeature));
+        } else {
+          captureException(new Error("Custom polygon trim output failed validation; the original geometry was kept."), {
+            tags: { featureOperation: "trim-custom-draw" },
+          });
+          options.dispatch(addCustomFeature(customFeature));
+        }
         return;
       }
 
