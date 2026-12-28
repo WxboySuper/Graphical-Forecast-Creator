@@ -28,21 +28,32 @@ test.describe('Winter window time fields', () => {
         await expect(starts).toBeVisible();
         await starts.fill('Fri Dec 18, 9:00 AM');
         await ends.fill('Sat Dec 19, 11:30 PM');
+        await expectTimeFieldsToFit([starts, ends]);
 
-        for (const field of [starts, ends]) {
-          const fits = await field.evaluate((input) => {
-            const style = getComputedStyle(input);
-            const canvas = document.createElement('canvas');
-            const context = canvas.getContext('2d');
-            if (!context) return false;
-            context.font = style.font;
-            const textWidth = context.measureText((input as HTMLInputElement).value).width;
-            const horizontalPadding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-            return input.clientWidth - horizontalPadding >= textWidth;
-          });
-          expect(fits, `${await field.getAttribute('aria-label') ?? 'time field'} should show its full value`).toBe(true);
-        }
+        await page.getByRole('button', { name: 'Create window' }).click();
+        await page.getByRole('button', { name: 'Edit window Window 1' }).click();
+        const editForm = page.getByRole('form', { name: 'Edit time window' });
+        await expectTimeFieldsToFit([
+          editForm.getByRole('textbox', { name: 'Starts' }),
+          editForm.getByRole('textbox', { name: 'Ends' }),
+        ]);
       });
     }
   }
 });
+
+async function expectTimeFieldsToFit(fields: Array<import('@playwright/test').Locator>): Promise<void> {
+  for (const field of fields) {
+    const fits = await field.evaluate((input) => {
+      const style = getComputedStyle(input);
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context) return false;
+      context.font = style.font;
+      const textWidth = context.measureText((input as HTMLInputElement).value).width;
+      const horizontalPadding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      return input.clientWidth - horizontalPadding >= textWidth;
+    });
+    expect(fits, 'time field should show its full value').toBe(true);
+  }
+}
