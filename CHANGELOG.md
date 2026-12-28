@@ -179,6 +179,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Cloud Library free access labels:** Signed-in free accounts see Mode "Read-only" (matching the expired-Premium state) instead of "Locked", and the note now says cloud saves need Premium.
 - **Discussion Valid To before Valid From:** The Discussion editor now shows a message under Valid To when it is not after Valid From, and Save and autosave are blocked until the range is corrected.
 - **First-visit forecast dates:** Severe forecasts created on a first visit now store the real date and time in each day's issue, valid, created and last-modified fields instead of 2026-01-01, and drawing a polygon updates the day's last-modified time.
+- **Migrated cloud cycle limit:** Cloud cycles moved over from the old account count toward the per-workspace limit for new saves. An account above the limit keeps and can still rename, edit and delete every cycle, but cannot save a new one in that workspace until it is below the limit.
 
 #### Dependencies
 
