@@ -1,0 +1,21 @@
+docs/operations/cutover-runbook.md
+  s_8feb83fa7fc57a::t_952a7ebf19d874 170
+  s_8feb83fa7fc57a::t_bda2d5a6632d6c 172
+  s_8feb83fa7fc57a::t_e06e580c7835b4 181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e5750784fbdec48d1a745ea8fdd1d07fa68ccf5",
+  "prompts": {},
+  "sessions": {
+    "s_8feb83fa7fc57a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b48f23de-1f40-471e-932b-3f6e85e6186d",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
