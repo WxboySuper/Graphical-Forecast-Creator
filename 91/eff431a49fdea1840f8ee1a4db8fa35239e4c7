@@ -1,0 +1,19 @@
+src/pages/AccountPage.css
+  s_3de0224e92a3a3::t_44a1064f9fc065 465,467-470,472,474
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "91eff431a49fdea1840f8ee1a4db8fa35239e4c7",
+  "prompts": {},
+  "sessions": {
+    "s_3de0224e92a3a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026fc643-a228-4acd-bf26-ddbb497ab7a9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
