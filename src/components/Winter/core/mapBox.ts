@@ -4,7 +4,7 @@
  */
 import type OLMap from 'ol/Map';
 import type { Polygon } from 'geojson';
-import { WINTER_DOMAIN, isValidPolygon } from './winterModel';
+import { isValidPolygon } from './winterModel';
 
 const MERCATOR_RADIUS = 6378137;
 
@@ -15,20 +15,16 @@ const mercatorXToLon = (x: number): number => (x / MERCATOR_RADIUS) * (180 / Mat
 const mercatorYToLat = (y: number): number =>
   (2 * Math.atan(Math.exp(y / MERCATOR_RADIUS)) - Math.PI / 2) * (180 / Math.PI);
 
-/** A rectangle covering the middle half of the current map view, clamped to the Winter domain. */
+/** A rectangle covering the middle half of the current map view, wherever that view is. */
 // skipcq: JS-D1001
 export const centerBoxPolygon = (map: OLMap): Polygon | null => {
   const size = map.getSize();
   if (!size) return null;
   const [viewWest, viewSouth, viewEast, viewNorth] = map.getView().calculateExtent(size);
-  const rawWest = mercatorXToLon(viewWest);
-  const rawEast = mercatorXToLon(viewEast);
-  const rawSouth = mercatorYToLat(viewSouth);
-  const rawNorth = mercatorYToLat(viewNorth);
-  const west = Math.max(WINTER_DOMAIN.west, Math.min(WINTER_DOMAIN.east, rawWest));
-  const east = Math.max(WINTER_DOMAIN.west, Math.min(WINTER_DOMAIN.east, rawEast));
-  const south = Math.max(WINTER_DOMAIN.south, Math.min(WINTER_DOMAIN.north, rawSouth));
-  const north = Math.max(WINTER_DOMAIN.south, Math.min(WINTER_DOMAIN.north, rawNorth));
+  const west = mercatorXToLon(viewWest);
+  const east = mercatorXToLon(viewEast);
+  const south = mercatorYToLat(viewSouth);
+  const north = mercatorYToLat(viewNorth);
   if (east <= west || north <= south) return null;
   const dx = (east - west) / 4;
   const dy = (north - south) / 4;

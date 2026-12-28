@@ -34,12 +34,12 @@ describe('centerBoxPolygon', () => {
     expect(bounds.north).toBeCloseTo(42.5, 4);
   });
 
-  it('boxes a view in the Gulf of Mexico', () => {
+  it('boxes a view over the Gulf coast, south of the Great Lakes frame', () => {
     const polygon = centerBoxPolygon(mapShowing(-98, 22, -86, 30));
 
     expect(polygon).not.toBeNull();
     const bounds = boundsOf(polygon!);
-    expect(bounds.west).toBeCloseTo(-95.5, 4);
+    expect(bounds.west).toBeCloseTo(-95, 4);
     expect(bounds.south).toBeCloseTo(24, 4);
   });
 });

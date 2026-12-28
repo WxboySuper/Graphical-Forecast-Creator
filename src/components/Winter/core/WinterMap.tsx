@@ -14,20 +14,13 @@ import AccessibleMapViewport from '../../Map/AccessibleMapViewport';
 import { createAccessibleMapConfig } from '../../Map/accessibleMapConfig';
 import { loadOpenFreeMapLayerGroups } from '../../Map/openLayersMapStyles';
 import { AreaLayer } from './WinterAreaLayer';
-import { WINTER_DOMAIN } from './winterModel';
+import { getWinterOpeningBounds, WINTER_OPENING_VIEW, type CanvasBounds } from './winterModel';
 import type { WinterForecastDoc, WinterTool } from './winterTypes';
 
 const WINTER_CENTER = fromLonLat([
-  (WINTER_DOMAIN.west + WINTER_DOMAIN.east) / 2,
-  (WINTER_DOMAIN.south + WINTER_DOMAIN.north) / 2,
+  (WINTER_OPENING_VIEW.west + WINTER_OPENING_VIEW.east) / 2,
+  (WINTER_OPENING_VIEW.south + WINTER_OPENING_VIEW.north) / 2,
 ]);
-const WINTER_BOUNDS: [number, number, number, number] = [
-  WINTER_DOMAIN.west,
-  WINTER_DOMAIN.south,
-  WINTER_DOMAIN.east,
-  WINTER_DOMAIN.north,
-];
-const WINTER_EXTENT_3857 = transformExtent(WINTER_BOUNDS, 'EPSG:4326', 'EPSG:3857');
 const DEFAULT_ZOOM = 5;
 const FIT_PADDING = [24, 24, 24, 24];
 const BASEMAP_Z_INDEX = -10;
@@ -48,8 +41,9 @@ const addBasemap = async (map: OLMap, isCancelled: () => boolean): Promise<void>
 };
 
 // skipcq: JS-D1001
-const fitToWinterDomain = (map: OLMap): void => {
-  map.getView().fit(transformExtent(WINTER_BOUNDS, 'EPSG:4326', 'EPSG:3857'), {
+const fitToOpeningBounds = (map: OLMap, bounds: CanvasBounds): void => {
+  const extent = transformExtent([bounds.west, bounds.south, bounds.east, bounds.north], 'EPSG:4326', 'EPSG:3857');
+  map.getView().fit(extent, {
     padding: FIT_PADDING,
     size: map.getSize(),
     maxZoom: 6,
@@ -64,12 +58,18 @@ const hasPositiveSize = (map: OLMap): boolean => {
 };
 
 // skipcq: JS-D1001
-const mountWinterMap = (target: HTMLDivElement, onReady: (map: OLMap | null) => void): (() => void) => {
+const mountWinterMap = (
+  target: HTMLDivElement,
+  openingDoc: WinterForecastDoc,
+  onReady: (map: OLMap | null) => void,
+): (() => void) => {
+  const openingBounds = getWinterOpeningBounds(openingDoc);
+  // No view extent or zoom limits: the map pans and zooms like the Severe map.
   const map = new OLMap(
     createAccessibleMapConfig({
       target,
       layers: [],
-      view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM, minZoom: 4, maxZoom: 9, extent: WINTER_EXTENT_3857 }),
+      view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM }),
       zoomOnlyControls: true,
     }),
   );
@@ -81,7 +81,7 @@ const mountWinterMap = (target: HTMLDivElement, onReady: (map: OLMap | null) => 
     map.updateSize();
     if (fitted || !hasPositiveSize(map)) return;
     fitted = true;
-    fitToWinterDomain(map);
+    fitToOpeningBounds(map, openingBounds);
   };
   addBasemap(map, () => cancelled).catch((error) => console.warn('Winter basemap unavailable', error));
   fitWhenSized();
@@ -114,6 +114,8 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
   const mapRef = useRef<OLMap | null>(null);
   const onMapReadyRef = useRef(onMapReady);
   const [readyMap, setReadyMap] = useState<OLMap | null>(null);
+  // The map opens on the forecast as it was when it mounted; later edits do not re-frame it.
+  const openingDocRef = useRef(doc);
 
   useEffect(() => {
     onMapReadyRef.current = onMapReady;
@@ -121,7 +123,7 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
 
   useEffect(() => {
     if (!targetRef.current) return undefined;
-    return mountWinterMap(targetRef.current, (map) => {
+    return mountWinterMap(targetRef.current, openingDocRef.current, (map) => {
       mapRef.current = map;
       setReadyMap(map);
       onMapReadyRef.current?.(map);
