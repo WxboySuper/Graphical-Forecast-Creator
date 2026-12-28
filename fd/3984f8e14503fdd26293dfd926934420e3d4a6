@@ -1,0 +1,20 @@
+cloudflare/production-api-contract.test.mjs
+  s_6160306b71af0c::t_94ae786e6a14a0 210-224
+  s_6160306b71af0c::t_fc247c0d5ceb88 196-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd3984f8e14503fdd26293dfd926934420e3d4a6",
+  "prompts": {},
+  "sessions": {
+    "s_6160306b71af0c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "75a20963-18c0-4d25-9190-cf8cc31d4da8",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
