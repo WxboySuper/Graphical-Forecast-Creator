@@ -1,0 +1,19 @@
+docs/operations/beta-feedback.md
+  s_7616819908f33c::t_2fe28279d4c20a 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7276c7bf616591852522b9dd5f97256fa2028fc",
+  "prompts": {},
+  "sessions": {
+    "s_7616819908f33c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f8818e68-7198-43a9-a4bf-44f53fd4c23d",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
