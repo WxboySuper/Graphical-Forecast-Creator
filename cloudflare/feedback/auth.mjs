@@ -135,7 +135,7 @@ export async function verifyRs256Token(token, env, url) {
 }
 
 /** The issuer claim as the token states it, before any signature check. Only used to choose a verifier. */
-const unverifiedIssuer = (token) => parseToken(token)?.claims?.iss;
+const unverifiedIssuer = (token) => (typeof token === 'string' ? parseToken(token)?.claims?.iss : undefined);
 
 /** Splits a comma-separated config value into trimmed, non-empty entries. */
 const splitList = (value) => String(value ?? '').split(',').map((item) => item.trim()).filter(Boolean);
@@ -149,7 +149,7 @@ function clerkSettings(env) {
   const settings = {
     jwtKeys: splitList(String(env.CLERK_JWT_KEY ?? '').replaceAll('\\n', '\n')),
     issuers: splitList(env.CLERK_ISSUER),
-    parties: splitList(env.CLERK_AUTHORIZED_PARTIES),
+    parties: splitList(env.CLERK_AUTHORIZED_PARTIES).map((party) => party.replace(/\/+$/, '')),
   };
   return settings.jwtKeys.length && settings.issuers.length && settings.parties.length ? settings : null;
 }
