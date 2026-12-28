@@ -65,7 +65,7 @@ export const WindowForm: React.FC<WindowFormProps> = ({ editing, existingCount, 
           <input type="text" value={starts} placeholder="Sat 4:00 PM" onChange={(event) => setStarts(event.target.value)} />
         </label>
       ) : (
-        <div className="winter-field-row">
+        <div className="winter-field-row winter-field-row--window">
           <label className="winter-field">
             <span>Starts</span>
             <input type="text" value={starts} placeholder="Fri 7:00 AM" onChange={(event) => setStarts(event.target.value)} />
