@@ -20,7 +20,7 @@ describe.each(['card', 'footer'] as const)('AIDisclosure (%s variant)', (variant
 
   test('offers the feedback form first, then Discord, then GitHub Issues', () => {
     const openFeedback = jest.fn();
-    render(
+    const { container } = render(
       <FeedbackProvider openFeedback={openFeedback}>
         <AIDisclosure variant={variant} />
       </FeedbackProvider>
@@ -32,7 +32,9 @@ describe.each(['card', 'footer'] as const)('AIDisclosure (%s variant)', (variant
 
     expect(feedbackButton.compareDocumentPosition(discord) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(discord.compareDocumentPosition(github) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText(/please send it through the feedback form\. You can also use the GFC Support Discord, or GitHub Issues\./)).toBeInTheDocument();
+    expect(container).toHaveTextContent(
+      'If you encounter a problem, please send it through the feedback form. You can also use the GFC Support Discord, or GitHub Issues.'
+    );
   });
 
   test('the feedback form button opens the feedback dialog', () => {
@@ -62,14 +64,16 @@ describe.each(['card', 'footer'] as const)('AIDisclosure (%s variant)', (variant
 
   test('without feedback enabled, offers only Discord then GitHub Issues', () => {
     mockFeedbackEnabled.mockReturnValue(false);
-    render(<AIDisclosure variant={variant} />);
+    const { container } = render(<AIDisclosure variant={variant} />);
 
     expect(screen.queryByRole('button', { name: 'feedback form' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/feedback form/i)).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/feedback form/i);
 
     const discord = screen.getByRole('link', { name: 'GFC Support Discord' });
     const github = screen.getByRole('link', { name: 'GitHub Issues' });
     expect(discord.compareDocumentPosition(github) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText(/please report it via the GFC Support Discord or GitHub Issues\./)).toBeInTheDocument();
+    expect(container).toHaveTextContent(
+      'If you encounter a problem, please report it via the GFC Support Discord or GitHub Issues.'
+    );
   });
 });
