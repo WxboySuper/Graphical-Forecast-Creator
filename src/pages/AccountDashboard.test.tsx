@@ -1,0 +1,148 @@
+/**
+ * Account dashboard tests: the "On this device" totals count cloud saves as
+ * well as device saves, de-duplicated so one forecast saved both ways counts
+ * once, and never lower the lifetime numbers already shown.
+ */
+import { render, screen } from "@testing-library/react";
+import { BrowserRouter } from "react-router";
+import { Provider } from "react-redux";
+import { configureStore } from "@reduxjs/toolkit";
+import forecastReducer, { type SavedCycle } from "../store/forecastSlice";
+import { AccountMetrics } from "./AccountDashboard";
+
+jest.mock("../auth/AuthProvider", () => ({ useAuth: jest.fn() }));
+jest.mock("../billing/EntitlementProvider", () => ({ useEntitlement: jest.fn() }));
+jest.mock("../metrics/useUserMetrics", () => ({ useUserMetrics: jest.fn() }));
+jest.mock("../hooks/useCloudCycles", () => ({ useCloudCycles: jest.fn() }));
+
+const mockUseAuth = jest.requireMock("../auth/AuthProvider").useAuth as jest.Mock;
+const mockUseEntitlement = jest.requireMock("../billing/EntitlementProvider").useEntitlement as jest.Mock;
+const mockUseUserMetrics = jest.requireMock("../metrics/useUserMetrics").useUserMetrics as jest.Mock;
+const mockUseCloudCycles = jest.requireMock("../hooks/useCloudCycles").useCloudCycles as jest.Mock;
+
+const USER_ID = "user-1";
+
+/** Minimal saved cycle with one outlook day, so it counts as a real forecast. */
+const savedCycle = (id: string, cycleDate: string, forecastDays: number): SavedCycle => ({
+  id,
+  timestamp: `${cycleDate}T12:00:00.000Z`,
+  cycleDate,
+  workspaceId: "severe",
+  stats: { forecastDays, totalOutlooks: 1, totalFeatures: 1 },
+  forecastCycle: {
+    cycleDate,
+    currentDay: 1,
+    days: {
+      1: {
+        day: 1,
+        data: { tornado: new Map() },
+        metadata: { issueDate: cycleDate, validDate: cycleDate, issuanceTime: "0600", createdAt: cycleDate, lastModified: cycleDate },
+      },
+    },
+  },
+} as unknown as SavedCycle);
+
+const cloudCycle = (id: string, cycleDate: string, forecastDays: number) => ({
+  id,
+  userId: USER_ID,
+  label: `Cloud ${id}`,
+  cycleDate,
+  createdAt: `${cycleDate}T12:00:00.000Z`,
+  updatedAt: `${cycleDate}T12:00:00.000Z`,
+  forecastDays,
+  totalOutlooks: 1,
+  totalFeatures: 1,
+  isReadOnly: false,
+});
+
+const renderMetrics = ({
+  premiumActive = true,
+  savedCycles = [] as SavedCycle[],
+  lifetimeCycleStats,
+  cloud = [] as ReturnType<typeof cloudCycle>[],
+}: {
+  premiumActive?: boolean;
+  savedCycles?: SavedCycle[];
+  lifetimeCycleStats?: { totalCyclesMade: number; totalForecastsMade: number };
+  cloud?: ReturnType<typeof cloudCycle>[];
+} = {}) => {
+  mockUseEntitlement.mockReturnValue({ premiumActive });
+  mockUseCloudCycles.mockReturnValue({ cycles: cloud, loading: false, error: null });
+  const base = forecastReducer(undefined, { type: "init" });
+  // Without lifetime stats the totals fall back to the device saves, as on a fresh device.
+  const store = configureStore({
+    reducer: { forecast: forecastReducer },
+    preloadedState: {
+      forecast: { ...base, savedCycles, lifetimeCycleStats },
+    } as never,
+  });
+  render(
+    <Provider store={store}>
+      <BrowserRouter>
+        <AccountMetrics>
+          <div />
+        </AccountMetrics>
+      </BrowserRouter>
+    </Provider>,
+  );
+};
+
+/** Reads the value shown under a summary tile label. */
+const tileValue = (label: string): string | null =>
+  screen.getByText(label).parentElement?.querySelector("strong")?.textContent ?? null;
+
+beforeEach(() => {
+  localStorage.clear();
+  mockUseAuth.mockReturnValue({ status: "signed_in", user: { uid: USER_ID, email: null, providerData: [] } });
+  mockUseUserMetrics.mockReturnValue({
+    metrics: {
+      uid: USER_ID,
+      activeDayStreak: 0,
+      totalActiveDays: 0,
+      cyclesCreated: 0,
+      cloudCyclesSaved: 0,
+      discussionsWritten: 0,
+      verificationSessionsRun: 0,
+      lastActiveDate: null,
+      updatedAt: null,
+    },
+    loading: false,
+    error: null,
+  });
+});
+
+describe("On this device totals with cloud saves", () => {
+  test("counts cloud-only saves for a premium account with no device saves", () => {
+    renderMetrics({ cloud: [cloudCycle("c1", "2026-03-02", 3), cloudCycle("c2", "2026-03-09", 2)] });
+
+    expect(tileValue("Total forecasts made")).toBe("5");
+    expect(tileValue("Total cycles made")).toBe("2");
+  });
+
+  test("counts a forecast saved both on the device and in the cloud once", () => {
+    renderMetrics({
+      savedCycles: [savedCycle("local-1", "2026-03-02", 3)],
+      cloud: [cloudCycle("c1", "2026-03-02", 3)],
+    });
+
+    expect(tileValue("Total forecasts made")).toBe("3");
+    expect(tileValue("Total cycles made")).toBe("1");
+  });
+
+  test("adds cloud-only saves on top of the lifetime numbers without lowering them", () => {
+    renderMetrics({
+      lifetimeCycleStats: { totalCyclesMade: 10, totalForecastsMade: 40 },
+      cloud: [cloudCycle("c1", "2026-03-02", 3), cloudCycle("c2", "2026-03-09", 2)],
+    });
+
+    expect(tileValue("Total forecasts made")).toBe("45");
+    expect(tileValue("Total cycles made")).toBe("12");
+  });
+
+  test("a free account keeps the device-only totals", () => {
+    renderMetrics({ premiumActive: false, cloud: [cloudCycle("c1", "2026-03-02", 3)] });
+
+    expect(tileValue("Total forecasts made")).toBe("0");
+    expect(tileValue("Total cycles made")).toBe("0");
+  });
+});
