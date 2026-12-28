@@ -1,0 +1,19 @@
+cloudflare/wrangler-config.test.mjs
+  s_6eb36d59f95521::t_ed430ac13a72ab 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "edb098f73edf1322511b802f524c9115233f2ee0",
+  "prompts": {},
+  "sessions": {
+    "s_6eb36d59f95521": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db8aadd4-9827-4eae-bc74-a16504452369",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
