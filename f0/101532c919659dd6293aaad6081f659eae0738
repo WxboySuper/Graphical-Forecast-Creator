@@ -1,0 +1,23 @@
+src/pages/AccountDashboard.tsx
+  s_e5128d6d5b755c::t_209b890e1253d7 19,25,33,103-119,141,144-152
+src/pages/AccountActivityCard.tsx
+  s_e5128d6d5b755c::t_746dbe69b19f50 77-119,138-139,141-142
+  s_e5128d6d5b755c::t_c2cd82d22686c7 126
+  s_e5128d6d5b755c::t_25247a4e8159b9 167,169-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0101532c919659dd6293aaad6081f659eae0738",
+  "prompts": {},
+  "sessions": {
+    "s_e5128d6d5b755c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614b61b1-8439-46a9-83ac-f85a56b0481a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
