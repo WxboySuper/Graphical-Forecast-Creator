@@ -63,6 +63,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Winter sidebar notices:** The sidebar layout's Winter notices now point to the Time windows and Layers sections of its Forecast tab, instead of tabs that only the bottom layout has.
 - **Winter on phones:** On phones, the "Which Winter layout do you prefer?" question now floats above the bottom panels, so it no longer hides the map drawing tools or the Save, Export and layer controls.
 - **Grade report date:** Forecast Grade now uses the package's cycle date as the report date. A package made in the evening no longer defaults to the next day, which had blocked grading.
 - **No second subscription:** If your Premium subscription is still open (including past due or paused), starting a new upgrade now says you already have a subscription and points you to Manage Subscription, instead of opening a second checkout. Accounts whose subscription has ended can still subscribe.
