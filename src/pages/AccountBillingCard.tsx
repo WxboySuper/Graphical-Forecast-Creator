@@ -110,6 +110,16 @@ const BillingCardMessages: React.FC<{
   </>
 );
 
+/** Placeholder shown until entitlement resolves: no plan claim, price, or checkout. */
+const BillingCardLoading: React.FC = () => (
+  <Card className="account-surface-card">
+    <BillingCardHeader premiumActive={false} planLabel="Loading plan" />
+    <CardContent className="account-section-content">
+      <p className="text-sm text-muted-foreground">Loading your plan and billing status.</p>
+    </CardContent>
+  </Card>
+);
+
 /** Main billing card for subscription state and management. */
 export const AccountBillingCard: React.FC = () => {
   const {
@@ -121,6 +131,7 @@ export const AccountBillingCard: React.FC = () => {
     checkoutEnabled,
     currentPeriodEnd,
     effectiveSource,
+    entitlementStatus,
     error,
     monthlyDisplayPrice,
     openBillingPortal,
@@ -134,6 +145,10 @@ export const AccountBillingCard: React.FC = () => {
   const [portalMessage, setPortalMessage] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [submittingPlan, setSubmittingPlan] = useState<CheckoutPlan | null>(null);
+  // Until entitlement resolves, the default free state must not read as a plan claim or offer checkout.
+  if (entitlementStatus === 'loading') {
+    return <BillingCardLoading />;
+  }
   const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
   const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
