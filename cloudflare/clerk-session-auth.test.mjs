@@ -87,6 +87,18 @@ test('a comma-separated key list trusts beta and production instances, and escap
   assert.equal((await verifyToken(await clerkSessionToken({}, beta), escaped))?.sub, 'user_clerk_123');
 });
 
+test('a missing token is rejected without throwing, even when the Firebase project is configured', async () => {
+  const key = await clerkSigningKey();
+  assert.equal(await verifyToken(undefined, { ...firebaseEnv(), ...clerkEnv(key.publicPem) }), null);
+  assert.equal(await verifyToken(null, { ...firebaseEnv(), ...clerkEnv(key.publicPem) }), null);
+});
+
+test('an authorized party configured with a trailing slash still matches the token azp', async () => {
+  const key = await clerkSigningKey();
+  const env = clerkEnv(key.publicPem, { CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com/,https://app.gfcweather.com' });
+  assert.equal((await verifyToken(await clerkSessionToken({}, key), env))?.sub, 'user_clerk_123');
+});
+
 test('feedback and telemetry Workers accept the beta and app origins, and ship the Clerk settings keys', async () => {
   const { readFile } = await import('node:fs/promises');
   const readVars = async (file) => {
