@@ -1,0 +1,23 @@
+src/pages/activityGridNavigation.ts
+  s_e5128d6d5b755c::t_306af28f241036 1-24
+src/pages/activityGridNavigation.test.ts
+  s_e5128d6d5b755c::t_c7efd437dec7a8 1-36
+src/pages/AccountActivityCard.tsx
+  s_e5128d6d5b755c::t_fb6546b50f3a3f 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff09459ce56deb4190d4580e3e9733e4381d7e97",
+  "prompts": {},
+  "sessions": {
+    "s_e5128d6d5b755c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614b61b1-8439-46a9-83ac-f85a56b0481a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
