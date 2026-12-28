@@ -837,26 +837,69 @@ describe('useWinterForecast', () => {
     expect(selectWinterCanRedo(store.getState())).toBe(true);
   });
 
-  it('undo of a window time edit shows the restored time, not the edited text', () => {
+  it('undo and redo of a window and timeline time edit restore the exact typed labels', () => {
     const { result, store } = renderSampleHook();
-    const original = result.current.doc.windows[0];
-    const storedBefore = selectWinterWindows(store.getState())[0].startsAt;
+    const windowId = result.current.doc.windows[0].id;
+    const entryId = result.current.doc.timeline[0].id;
+    const storedWindowBefore = selectWinterWindows(store.getState())[0].startsAt;
+    const storedEntryBefore = selectWinterTimelineEntries(store.getState())[0].at;
+    // Same stored instants, different text: a label-only edit that still records a step.
     act(() => {
       result.current.updateDoc((previous) => ({
         ...previous,
-        windows: previous.windows.map((window) => (window.id === original.id ? { ...window, starts: 'Thu Dec 17, 8:00 PM' } : window)),
+        windows: previous.windows.map((item) => (item.id === windowId ? { ...item, starts: 'Thu Dec 17 7pm' } : item)),
+        timeline: previous.timeline.map((item) => (item.id === entryId ? { ...item, time: 'Thu 4pm' } : item)),
       }));
     });
-    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17, 8:00 PM');
+    expect(selectWinterWindows(store.getState())[0].startsAt).toBe(storedWindowBefore);
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((item) => (item.id === windowId ? { ...item, starts: 'Thu Dec 17, 8:00 PM' } : item)),
+        timeline: previous.timeline.map((item) => (item.id === entryId ? { ...item, time: 'Thu 5pm' } : item)),
+      }));
+    });
+    expect(selectWinterWindows(store.getState())[0].startsAt).not.toBe(storedWindowBefore);
+    expect(selectWinterTimelineEntries(store.getState())[0].at).not.toBe(storedEntryBefore);
+
     act(() => {
       result.current.undo();
     });
-    expect(selectWinterWindows(store.getState())[0].startsAt).toBe(storedBefore);
-    expect(result.current.doc.windows[0].starts).not.toBe('Thu Dec 17, 8:00 PM');
+    expect(selectWinterWindows(store.getState())[0].startsAt).toBe(storedWindowBefore);
+    expect(selectWinterTimelineEntries(store.getState())[0].at).toBe(storedEntryBefore);
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17 7pm');
+    expect(result.current.doc.timeline[0].time).toBe('Thu 4pm');
+
     act(() => {
       result.current.redo();
     });
-    expect(selectWinterWindows(store.getState())[0].startsAt).not.toBe(storedBefore);
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17, 8:00 PM');
+    expect(result.current.doc.timeline[0].time).toBe('Thu 5pm');
+  });
+
+  it('records a label-only window time edit as one undo step', () => {
+    const { result, store } = renderSampleHook();
+    const windowId = result.current.doc.windows[0].id;
+    const storedBefore = selectWinterWindows(store.getState());
+    expect(selectWinterCanUndo(store.getState())).toBe(false);
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((item) => (item.id === windowId ? { ...item, starts: 'Thu Dec 17 7pm' } : item)),
+      }));
+    });
+    expect(selectWinterWindows(store.getState())).toEqual(storedBefore);
+    expect(selectWinterCanUndo(store.getState())).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17, 7:00 PM');
+    expect(selectWinterCanUndo(store.getState())).toBe(false);
+    expect(selectWinterCanRedo(store.getState())).toBe(true);
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17 7pm');
   });
 
   it('writes discussion edits to the slice and the envelope', () => {

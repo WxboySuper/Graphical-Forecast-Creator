@@ -10,6 +10,7 @@ import {
   type WinterTimeWindow,
   type WinterTimelineEntry,
 } from '../types/winter';
+import type { WinterTimelineEntry as WinterTimelineLabel, WinterWindow as WinterWindowLabel } from '../components/Winter/core/winterTypes';
 
 export type {
   WinterAmountUnit,
@@ -27,6 +28,15 @@ export type {
 
 const HISTORY_LIMIT = 100;
 
+/**
+ * The editor's free-text window and timeline rows. Their typed `starts`/`ends`/`time` labels overlay the stored times,
+ * so each undo step records them to restore the exact text. Never persisted: the save envelope holds only the forecast.
+ */
+export interface WinterTimeLabels {
+  windows: WinterWindowLabel[];
+  timeline: WinterTimelineLabel[];
+}
+
 /** Undo history stays in Redux and never enters a Winter save envelope. */
 export interface WinterEditableSnapshot {
   layers: WinterLayer[];
@@ -34,12 +44,15 @@ export interface WinterEditableSnapshot {
   /** Windows and timeline entries are recorded too, so a window delete can restore the areas and links it changed. */
   windows: WinterTimeWindow[];
   timeline: WinterTimelineEntry[];
+  /** Typed time labels, recorded with each step so undo and redo restore the exact text. */
+  timeLabels: WinterTimeLabels;
   /** Set only on steps that change the unit; ordinary edits leave the unit alone on undo. */
   amountUnit?: WinterAmountUnit;
 }
 
 export interface WinterState {
   forecast: WinterForecast;
+  timeLabels: WinterTimeLabels;
   past: WinterEditableSnapshot[];
   future: WinterEditableSnapshot[];
 }
@@ -51,24 +64,31 @@ type LayerMove = { layerId: string; toIndex: number };
 /** Collections that one editor update can change together. Only the keys present are compared and set. */
 export type WinterCollectionsPatch = Partial<Pick<WinterForecast, 'areas' | 'windows' | 'timeline'>>;
 
-const initialState = (): WinterState => ({ forecast: createInitialWinterForecast(), past: [], future: [] });
+const initialState = (): WinterState => ({
+  forecast: createInitialWinterForecast(),
+  timeLabels: { windows: [], timeline: [] },
+  past: [],
+  future: [],
+});
 const removeEntry = <T extends IdEntry>(entries: T[], id: string): T[] => entries.filter((existing) => existing.id !== id);
-const snapshotEditable = (forecast: WinterForecast, withUnit: boolean): WinterEditableSnapshot => ({
-  layers: current(forecast.layers),
-  areas: current(forecast.areas),
-  windows: current(forecast.windows),
-  timeline: current(forecast.timeline),
-  ...(withUnit ? { amountUnit: forecast.amountUnit } : {}),
+const snapshotEditable = (state: WinterState, withUnit: boolean): WinterEditableSnapshot => ({
+  layers: current(state.forecast.layers),
+  areas: current(state.forecast.areas),
+  windows: current(state.forecast.windows),
+  timeline: current(state.forecast.timeline),
+  timeLabels: current(state.timeLabels),
+  ...(withUnit ? { amountUnit: state.forecast.amountUnit } : {}),
 });
 const restoreEditable = (state: WinterState, snapshot: WinterEditableSnapshot): void => {
   state.forecast.layers = snapshot.layers;
   state.forecast.areas = snapshot.areas;
   state.forecast.windows = snapshot.windows;
   state.forecast.timeline = snapshot.timeline;
+  state.timeLabels = snapshot.timeLabels;
   if (snapshot.amountUnit) state.forecast.amountUnit = snapshot.amountUnit;
 };
 const recordEdit = (state: WinterState, withUnit = false): void => {
-  state.past.push(snapshotEditable(state.forecast, withUnit));
+  state.past.push(snapshotEditable(state, withUnit));
   if (state.past.length > HISTORY_LIMIT) state.past.shift();
   state.future = [];
 };
@@ -252,16 +272,27 @@ const winterSlice = createSlice({
     undoWinterEdit(state) {
       const previous = state.past.pop();
       if (!previous) return;
-      state.future.unshift(snapshotEditable(state.forecast, previous.amountUnit !== undefined));
+      state.future.unshift(snapshotEditable(state, previous.amountUnit !== undefined));
       restoreEditable(state, previous);
     },
     redoWinterEdit(state) {
       const next = state.future.shift();
       if (!next) return;
-      state.past.push(snapshotEditable(state.forecast, next.amountUnit !== undefined));
+      state.past.push(snapshotEditable(state, next.amountUnit !== undefined));
       restoreEditable(state, next);
     },
-    replaceWinterForecast(_state, action: PayloadAction<WinterForecast>) { return { forecast: action.payload, past: [], future: [] }; },
+    /** Mirrors the editor's time labels without adding an undo step, so the next recorded step captures the labels it starts from. */
+    setWinterTimeLabels(state, action: PayloadAction<WinterTimeLabels>) { state.timeLabels = action.payload; },
+    /** One undo step for a label-only time edit: the typed text changes while the stored times stay the same. */
+    recordWinterTimeLabelEdit(state, action: PayloadAction<WinterTimeLabels>) {
+      recordEdit(state);
+      state.timeLabels = action.payload;
+    },
+    replaceWinterForecast(state, action: PayloadAction<WinterForecast>) {
+      state.forecast = action.payload;
+      state.past = [];
+      state.future = [];
+    },
     resetWinterForecast() { return initialState(); },
   },
 });
@@ -273,7 +304,7 @@ export const {
   addWinterArea, updateWinterArea, setWinterAreas, coalesceWinterAreas, removeWinterArea, setWinterCollections,
   addWinterTimelineEntry, updateWinterTimelineEntry, setWinterTimelineEntries, removeWinterTimelineEntry,
   setWinterTitle, setWinterDiscussion, setWinterAmountUnit, changeWinterAmountUnit, undoWinterEdit, redoWinterEdit,
-  replaceWinterForecast, resetWinterForecast,
+  replaceWinterForecast, resetWinterForecast, setWinterTimeLabels, recordWinterTimeLabelEdit,
 } = winterSlice.actions;
 
 export const selectWinterForecast = (state: { winter: WinterState }): WinterForecast => state.winter.forecast;
@@ -290,6 +321,7 @@ export const selectWinterAreasForLayer = createSelector(
   (areas, layerId) => areas.filter((area) => area.layerId === layerId),
 );
 export const selectWinterTimelineEntries = (state: { winter: WinterState }): WinterTimelineEntry[] => state.winter.forecast.timeline;
+export const selectWinterTimeLabels = (state: { winter: WinterState }): WinterTimeLabels => state.winter.timeLabels;
 export const selectWinterCanUndo = (state: { winter: WinterState }): boolean => state.winter.past.length > 0;
 export const selectWinterCanRedo = (state: { winter: WinterState }): boolean => state.winter.future.length > 0;
 export default winterSlice.reducer;
