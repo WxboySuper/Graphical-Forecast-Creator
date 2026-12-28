@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import vm from 'node:vm';
 import { renderUsagePage } from './admin-page.mjs';
+
+test('the embedded dashboard script is valid JavaScript', () => {
+  const nonce = 'abcdefghijklmnop';
+  const page = renderUsagePage(nonce);
+  const match = page.match(new RegExp(`<script nonce="${nonce}">([\\s\\S]*?)</script>`));
+  assert.ok(match, 'dashboard script tag is present');
+  // Compiles only; nothing runs, so no DOM is needed. A syntax error here means /admin/ never loads.
+  assert.doesNotThrow(() => new vm.Script(match[1]));
+});
 
 test('dashboard labels cycle creation and newly tracked events', () => {
   const page = renderUsagePage('abcdefghijklmnop');
