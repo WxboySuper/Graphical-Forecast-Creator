@@ -1,0 +1,21 @@
+docs/operations/v3-api-parity.md
+  s_6160306b71af0c::t_7a4b40bf83ce10 77
+  s_6160306b71af0c::t_57ad694076c13d 50
+  s_6160306b71af0c::t_9c0f479e44e703 53-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "08d45642ec4b11196d307094f67b36ee8988cd19",
+  "prompts": {},
+  "sessions": {
+    "s_6160306b71af0c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "75a20963-18c0-4d25-9190-cf8cc31d4da8",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
