@@ -1,0 +1,19 @@
+cloudflare/telemetry/admin-page.mjs
+  s_7616819908f33c::t_d81b4f033811ac 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0501b55ae3d9be148e05189c9ca800748e1e5ca1",
+  "prompts": {},
+  "sessions": {
+    "s_7616819908f33c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f8818e68-7198-43a9-a4bf-44f53fd4c23d",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
