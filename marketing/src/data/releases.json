@@ -25,7 +25,7 @@
         "body": "A recap of your forecast year, built from the forecasts and grades saved on your device: yearly totals, monthly activity, where your focus moved, and graded highlights.",
         "bullets": [
           "See your hazard mix, your forecaster type, and downloadable cards for the scenes you like.",
-          "Signed-out visitors, and accounts with fewer than 3 forecasts this year, see a 2026 recap of U.S. storm reports and GFC community totals through December 20.",
+          "Signed-out visitors, and accounts with no saved forecasting activity yet, see a 2026 recap of U.S. storm reports and GFC community totals through December 20.",
           "If optional usage statistics are on, GFC counts recap opens, scene reaches, guesses and skips, voice switches, and card downloads."
         ]
       },
