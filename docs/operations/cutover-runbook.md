@@ -20,6 +20,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 
 1. **Approve.** The release owner sets the window and approves the run.
 2. **Fill in the incident gates** below.
+   - **Premium trial.** Merge the held Premium trial production switch only with the owner-approved v3 release, before cutting `stable/3.x`. It sets `PREMIUM_TRIAL_ENABLED=true` in `cloudflare/wrangler.production.clerk-d1.jsonc` and makes the default marketing build show the trial. Confirm both before the release. The production deploy applies D1 migrations `0011_premium_trials.sql` and `0012_premium_trial_reminder_delivery.sql` before deploying the Worker.
    - **Feature switches first.** Year in Forecasting ships as part of v3 (owner decision 2026-12-27): no separate release and no 2.x backport. It stays off on open beta. Merge its production switch (draft #2492) only with the owner-approved v3 release, before cutting `stable/3.x`.
 3. **Create the stable line.** `clerk-d1` releases are refused unless the run ref is `stable/**`. Run Prepare Main Stable Promotion, merge its PR, then Bootstrap Stable Release Line to create `stable/3.x` (see [release-ops.md](../agents/release-ops.md)). Desktop is excluded from the v3 freeze and release gates. It remains Desktop Beta only; no stable 3.x desktop build will be published.
 4. **Set the hostname.** Replace `SET_PRODUCTION_CLERK_D1_HOSTNAME` in `cloudflare/wrangler.production.clerk-d1.jsonc` with `app.gfcweather.com`. It appears three times: the route pattern, `PUBLIC_ORIGIN` and `CORS_ALLOWED_ORIGINS`. Make the change on `main` and on `stable/3.x`. `scripts/resolve-production-auth-backend.mjs` refuses `clerk-d1` while the placeholder remains.
@@ -120,7 +121,11 @@ The GitHub Release stays a draft until the deploy succeeds. The D1 backup protec
 
 **No-go** on a failed backup, migration or smoke check.
 
+This workflow does not build or deploy `gfc-marketing`. The marketing site is rebuilt and deployed during the [domain take-over](#domain-take-over-and-fallback).
+
 ### 5. Check the live app
+
+Check that `/api/billing/config` on the v3 Worker returns `premiumTrialEnabled: true` (use the maintenance bypass while maintenance is up). The signed-in account page should offer the Premium trial to an eligible account.
 
 Sign in with a migrated test account. Check reads and writes, saved cycles, premium status, billing portal, and that the Clerk endpoint `https://app.gfcweather.com/api/webhooks/clerk` is configured with `user.deleted` (dashboard state **UNVERIFIED**). The smoke test does not cover these.
 
@@ -188,7 +193,7 @@ Sentry cannot count consecutive failed Stripe deliveries, prove that every migra
 
 1. Restore the live Firestore rules from `main`.
 2. `pm2 start gfc-analytics gfc-staging-analytics`, `pm2 save`, and check health.
-3. Give `app.gfcweather.com` back to `gfc-production` and the other two hostnames to `gfc-marketing`, replacing the maintenance page.
+3. Give `app.gfcweather.com` back to `gfc-production` and the other two hostnames to `gfc-marketing`, replacing the maintenance page. If the v3 marketing site was already deployed, first restore the previous marketing Worker version or rebuild and deploy the previous marketing site, so the pricing page does not advertise a trial that the old system does not offer.
 4. `gh workflow enable deploy-main-to-vps.yml`.
 5. Restore the Stripe endpoint if it was changed, then confirm held events deliver and resend any failed ones.
 
@@ -335,6 +340,8 @@ Planned handoff, after the command sequence is verified:
 
 1. Deploy `gfc-maintenance` with the three routes and set `BYPASS_SECRET` out of band. Verify each public hostname returns 503 for `/`, `/api/health` and `/version.json`.
 2. For each destination Worker, deploy the destination config; Wrangler moves the hostname from `gfc-maintenance`. `gfc-production-clerk-d1` takes `app.gfcweather.com`; `gfc-marketing` takes `gfcweather.com` and `www.gfcweather.com`. Check public routing after each assignment. No gap was seen in the rehearsal.
+   - Before deploying `gfc-marketing`, use the released v3 commit with dependencies installed, and confirm that its `APP_WORKER` binding points to `gfc-production-clerk-d1` (#2486). From the repository root, run `PREMIUM_TRIAL_ENABLED=true pnpm run marketing:build` in Bash. In PowerShell, run `$env:PREMIUM_TRIAL_ENABLED = 'true'` and then `pnpm run marketing:build`. Confirm `marketing/dist/pricing/index.html` contains **Try for Free**, then run `wrangler deploy --config cloudflare/wrangler.marketing.jsonc`. After the handoff, check `https://gfcweather.com/pricing/` for the same button.
+   - To hide the trial later, set `PREMIUM_TRIAL_ENABLED` to `"false"` in the v3 production Worker config and redeploy that Worker. Rebuild the marketing site with `PREMIUM_TRIAL_ENABLED=false` and redeploy `gfc-marketing`.
 3. If cutover fails, re-deploy maintenance with its routes; it takes the hostnames back. Verify 503 and no-store again. Keep `gfc-production` and `gfc-marketing` deployed for the fallback path.
 
 The bypass binding target and local response behavior are covered by tests; the live transfer was verified on a disposable hostname only.

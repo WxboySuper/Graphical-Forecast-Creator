@@ -128,14 +128,26 @@ describe('marketing site build', () => {
 
   const read = (file) => readFileSync(path.join(outDir, file), 'utf8');
 
-  it('omits all trial wording from the default pricing page', () => {
-    assert.doesNotMatch(read('pricing/index.html'), /trial/i);
+  it('shows the trial on the default pricing page', () => {
+    const pricing = read('pricing/index.html');
+    assert.ok(pricing.includes('Try Premium free for one month. No card needed to start.'));
+    assert.ok(pricing.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Try for Free</a>'));
+    assert.ok(pricing.includes('Is there a free trial of Premium?'));
   });
 
-  it('keeps the single Upgrade in your account button on the default pricing page', () => {
-    const pricing = read('pricing/index.html');
-    assert.ok(pricing.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Upgrade in your account</a>'));
-    assert.doesNotMatch(pricing, /Try for Free|plan-cta/);
+  it('hides the trial when the pricing build explicitly disables it', () => {
+    const disabledOutDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
+    try {
+      for (const value of ['false', '']) {
+        buildSite({ root: ROOT, outDir: disabledOutDir, env: { PREMIUM_TRIAL_ENABLED: value } });
+        const pricing = readFileSync(path.join(disabledOutDir, 'pricing/index.html'), 'utf8');
+        assert.doesNotMatch(pricing, /trial/i);
+        assert.ok(pricing.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Upgrade in your account</a>'));
+        assert.doesNotMatch(pricing, /Try for Free|plan-cta/);
+      }
+    } finally {
+      rmSync(disabledOutDir, { recursive: true, force: true });
+    }
   });
 
   it('adds the trial note and first pricing FAQ only as part of the enabled pricing page', () => {

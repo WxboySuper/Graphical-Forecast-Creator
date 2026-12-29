@@ -33,8 +33,8 @@ test('production Clerk+D1 config serves the same asset-routing paths as beta', (
   assert.ok(production.assets.run_worker_first.includes('/api/*'));
 });
 
-test('production Clerk+D1 config declares the same var names as beta', () => {
-  assert.deepEqual(Object.keys(production.vars).sort(), Object.keys(beta.vars).sort());
+test('production Clerk+D1 config declares the same var names as beta, plus the production-only Premium trial', () => {
+  assert.deepEqual(Object.keys(production.vars).sort(), [...Object.keys(beta.vars), 'PREMIUM_TRIAL_ENABLED'].sort());
 });
 
 test('production Clerk+D1 config keeps its own Worker name and never claims beta or the Firebase production hostname', () => {

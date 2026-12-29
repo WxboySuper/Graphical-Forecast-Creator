@@ -13,7 +13,6 @@ import { transformSync } from 'esbuild';
 import { marked } from 'marked';
 import { escapeHtml, parseFrontMatter, renderTemplate } from './template.mjs';
 import { buildReleaseHtml } from './releases.mjs';
-import { resolveFlag } from '../../server/lib/flags.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -221,7 +220,8 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
   const srcDir = path.join(root, 'marketing', 'src');
   const site = JSON.parse(readText(srcDir, 'data', 'site.json'));
   const partials = loadPartials(srcDir);
-  const showPremiumTrial = env.PREMIUM_TRIAL_ENABLED === 'true' || (env.PREMIUM_TRIAL_ENABLED === undefined && resolveFlag('premiumTrial', 'production') === true);
+  // v3 shows the Premium trial on the pricing page. Set PREMIUM_TRIAL_ENABLED=false to hide it.
+  const showPremiumTrial = (env.PREMIUM_TRIAL_ENABLED === undefined ? 'true' : env.PREMIUM_TRIAL_ENABLED) === 'true';
   assertSafeOutDir(root, outDir);
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });

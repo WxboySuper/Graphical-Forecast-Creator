@@ -77,7 +77,7 @@ These differ between stable and the Worker, but no current client path reaches t
 - **D-5. Unknown route body and, for anonymous requests, status.** Stable returns an empty 404 for any unknown `/api/*` path (`analytics-app.js:67`). For a signed-in request the Worker returns a JSON 404 (`:168`), so only the body differs. For an anonymous request the Worker returns 401 first (`beta-clerk-d1-worker.mjs:1776`), so the status differs too. The client matches status only.
 - **D-6. 401 message.** Stable: `Authentication required.`. Worker: `A verified Clerk session is required.`. The v3 client does not match on either message. The v2 client shows its own fallback text (`cloudCyclesService.ts:490`).
 - **D-7. Webhook write-freeze text.** Same status and code. Only the message differs (`server/write-freeze.js:27-30`).
-- **D-8. Premium trial.** Main-only. `server/flags.json:4` sets `premiumTrial` to dev with default false, so production does not change. The billing config adds `premiumTrialEnabled` only when the flag is on.
+- **D-8. Premium trial.** Main-only. The v3 production Worker sets `PREMIUM_TRIAL_ENABLED=true`, and the default marketing build shows the trial. The `premiumTrial` flag in `server/flags.json` and the other server fallbacks remain off. The Worker billing config adds `premiumTrialEnabled` when the trial is on.
 - **D-9. Account deletion.** Clerk owns it, by decision (`docs/operations/v3-cutover-decisions.md`). See the route table.
 
 ## Harness limits
