@@ -1,0 +1,65 @@
+CHANGELOG.md
+  s_1dd59cc88d6561::t_b41fb5d184afc1 13,68
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_1dd59cc88d6561::t_b7e8ba5b08d5b8 1470-1494
+cloudflare/wrangler.marketing.jsonc
+  s_1dd59cc88d6561::t_6ff4c4e534bf51 19
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_1dd59cc88d6561::t_f6f3b8ef1f23f9 79-80
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_1dd59cc88d6561::t_78bd658804288b 76-80
+docs/agents/feature-exposure.md
+  s_1dd59cc88d6561::t_70f61ad661fdaf 44
+docs/architecture/forecast-workspace-boundaries.md
+  s_1dd59cc88d6561::t_caadf32eeaaa27 23,272
+docs/architecture/forecast-workspace-route-state-914.md
+  s_1dd59cc88d6561::t_3417ccb9893681 13,54
+docs/guide/01-what-is-gfc.md
+  s_1dd59cc88d6561::t_17e756e6fbb2b8 31
+docs/guide/05-feature-gating.md
+  s_1dd59cc88d6561::t_d1b6fbc973ed67 20
+docs/guide/08-product-and-data-reference.md
+  s_1dd59cc88d6561::t_7157a5d60f7cb3 11
+docs/operations/cutover-runbook.md
+  s_1dd59cc88d6561::t_7108c99b3af67b 24
+docs/research/beta-clerk-auth-migration.md
+  s_1dd59cc88d6561::t_429caec2445f88 32
+e2e/map-pointer-pan.spec.ts
+  s_1dd59cc88d6561::t_633277e6af9e91 1-87
+marketing/src/data/releases.json
+  s_1dd59cc88d6561::t_2f5060c99dd9bc 56-61
+package.json
+  s_1dd59cc88d6561::t_b7177e5009e449 3
+privacy_policy.md
+  s_1dd59cc88d6561::t_bc3108d5880e8f 2,14,17,20-23,25,38,58-60,68
+server/flags.json
+  s_1dd59cc88d6561::t_e36ad2de8f5c6e 22
+src/App.forecastWorkspaceGating.test.tsx
+  s_1dd59cc88d6561::t_884e7ceeee0134 11,160-161
+src/components/Map/accessibleMapConfig.ts
+  s_1dd59cc88d6561::t_7dfba6cacbd64e 11,43,55-57
+src/config/forecastWorkspaces.test.ts
+  s_1dd59cc88d6561::t_df15f4486c6b0c 50,56,108-109
+src/pages/CloudLibraryPage.test.tsx
+  s_1dd59cc88d6561::t_1946a6c0189e78 592,751
+src/pages/cloudLibraryWorkspace.test.ts
+  s_1dd59cc88d6561::t_0460747f769af7 67-70,73,77,108
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_1dd59cc88d6561::t_edcd79fbc14461 55,73,75-76,102,121,129,139,153-154,166-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3656c6fb532793d2985705f634d5df8c0380293b",
+  "prompts": {},
+  "sessions": {
+    "s_1dd59cc88d6561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb4b525e-39b6-4d89-b8d9-b226664fed13",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
