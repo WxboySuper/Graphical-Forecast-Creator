@@ -10,6 +10,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Added
 
 - **Desktop Beta:** A desktop app is available as a beta, on the beta channel only. It is not part of the stable v3 release.
+- **Winter workspace:** Winter forecasting is available in the production app.
 - **Premium free trial (off until v3 release):** Signed-in accounts will be able to try Premium free for one month, with no card required to start. It stays switched off until it is enabled for the v3 release.
 - **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
 - **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer. /downloads opens the download page too.
@@ -64,6 +65,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Map dragging and scroll zoom:** Every map can be dragged with a mouse or finger and zoomed with the scroll wheel again, without first giving the map keyboard focus.
 - **Winter undo keeps typed times:** Undo and redo of a window or timeline time now restore the exact text you typed, not the normalized time. A change that only rewords a time (same time, new text) now counts as one undo step.
 
 - Winter window start and end fields in the desktop sidebar now have enough width to show full date and time values.

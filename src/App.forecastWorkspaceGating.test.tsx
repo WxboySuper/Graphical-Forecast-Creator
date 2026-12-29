@@ -8,7 +8,7 @@ import {
   updateDiscussionDraft,
 } from './store/forecastSlice';
 import { saveCycleHistoryToStorage } from './utils/cycleHistoryPersistence';
-import { runWithBuildTarget } from './testing/flags';
+import { runWithBuildTarget, withFlag } from './testing/flags';
 
 // The routing test renders the shipped App: real providers, real AppHooks, real
 // route tree. Only the heavy pages and shells are stubbed so the test exercises
@@ -157,7 +157,8 @@ describe('App forecast workspace gating', () => {
     expect(store.getState().forecast.workspaceId).toBe('severe');
   });
 
-  test('gated Winter URL shows the unavailable page while winterWorkspace is off outside local', async () => {
+  test('gated Winter URL shows the unavailable page when winterWorkspace is overridden off', async () => {
+    withFlag('winterWorkspace', false, 'production');
     runWithBuildTarget('production', () => renderAppAt('/forecast/winter'));
 
     expect(

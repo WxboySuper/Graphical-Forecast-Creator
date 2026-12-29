@@ -47,13 +47,13 @@ describe('forecast workspace product contract', () => {
   });
 
   const EXPECTED_EXPOSED: Record<BuildTarget, string[]> = {
-    production: ['severe'],
+    production: ['severe', 'winter'],
     staging: ['severe'],
     beta: ['severe', 'mesoscale', 'winter', 'custom'],
     local: ['severe', 'mesoscale', 'winter', 'custom'],
   };
 
-  test.each(BUILD_TARGETS)('exposes Severe and gates Custom, Mesoscale, and Winter on the %s target', (target: BuildTarget) => {
+  test.each(BUILD_TARGETS)('exposes the expected workspaces on the %s target', (target: BuildTarget) => {
     const expected = EXPECTED_EXPOSED[target];
     expect(getExposedForecastWorkspaces(target).map((workspace) => workspace.id)).toEqual(expected);
   });
@@ -105,8 +105,8 @@ describe('forecast workspace product contract', () => {
     expect(getForecastWorkspace('custom')?.productType).toBe('custom');
     expect(isForecastWorkspaceExposed(getForecastWorkspace('severe')!, 'production')).toBe(true);
     expect(isForecastWorkspaceExposed(getForecastWorkspace('mesoscale')!, 'production')).toBe(false);
-    expect(isForecastWorkspaceExposed(getForecastWorkspace('winter')!, 'production')).toBe(false);
-    // #914 ships the route contract only: no future workspace opens on a release target.
+    expect(isForecastWorkspaceExposed(getForecastWorkspace('winter')!, 'production')).toBe(true);
+    // #914 keeps Custom out of release targets.
     expect(isForecastWorkspaceExposed(getForecastWorkspace('custom')!, 'production')).toBe(false);
     expect(isForecastWorkspaceExposed(getForecastWorkspace('custom')!, 'staging')).toBe(false);
     expect(getForecastWorkspace('custom')?.exposureKey).toBe('customWorkspace');

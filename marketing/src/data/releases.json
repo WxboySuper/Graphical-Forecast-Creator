@@ -54,6 +54,12 @@
     ],
     "improvements": [
       {
+        "text": "Sign-in is new: use the same email as before. If you used a password, choose Create account with that email and set a new one."
+      },
+      {
+        "text": "Premium has a free one-month trial, with no card needed to start."
+      },
+      {
         "text": "Send feedback is now in the production app as well as the beta site."
       },
       {

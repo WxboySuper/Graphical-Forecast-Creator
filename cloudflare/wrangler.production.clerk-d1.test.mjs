@@ -73,6 +73,11 @@ test('production Clerk+D1 config turns Auto-TSTM on and registers only the daily
   for (const cron of production.triggers.crons) assert.ok(beta.triggers.crons.includes(cron));
 });
 
+test('production Clerk+D1 config enables hosted custom products like beta', () => {
+  assert.equal(production.vars.CUSTOM_PRODUCTS_HOSTED_ENABLED, 'true');
+  assert.equal(production.vars.CUSTOM_PRODUCTS_HOSTED_ENABLED, beta.vars.CUSTOM_PRODUCTS_HOSTED_ENABLED);
+});
+
 test('production Clerk+D1 config uses D1 and R2 names that differ from beta', () => {
   for (const [list, key] of [['d1_databases', 'database_name'], ['r2_buckets', 'bucket_name']]) {
     const betaNames = byBinding(beta[list], key);

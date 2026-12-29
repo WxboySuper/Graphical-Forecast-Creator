@@ -589,7 +589,7 @@ describe("CloudLibraryPage", () => {
     expect(isSupportedCloudLoadWorkspace("mesoscale", getForecastWorkspace("mesoscale"))).toBe(false);
     expect(isSupportedCloudLoadWorkspace("tropical", getForecastWorkspace("tropical"))).toBe(false);
     expect(isSupportedCloudLoadWorkspace("winter", getForecastWorkspace("winter"))).toBe(true);
-    expect(isSupportedCloudLoadWorkspace("winter", getForecastWorkspace("winter"), "production")).toBe(false);
+    expect(isSupportedCloudLoadWorkspace("winter", getForecastWorkspace("winter"), "production")).toBe(true);
     expect(isSupportedCloudLoadWorkspace("severe", undefined)).toBe(false);
     expect(isSupportedCloudLoadWorkspace("severe", getForecastWorkspace("custom"))).toBe(false);
   });
