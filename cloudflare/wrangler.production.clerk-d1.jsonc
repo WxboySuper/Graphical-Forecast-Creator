@@ -4,17 +4,16 @@
   // NOT DEPLOYED BY ANY WORKFLOW YET. Production stays on wrangler.production.jsonc (gfc-production, Firebase proxy)
   // until the cutover in #1914. Nothing here changes what runs today.
   //
-  // Two SET_* placeholders remain. The D1 database id is not committed: scripts/prepare-production-clerk-d1-config.mjs
-  // injects it from the PRODUCTION_D1_DATABASE_ID secret at deploy time, into a generated file. The hostname is
-  // decided at cutover. Wrangler refuses to deploy while either placeholder remains, so an unfinished config cannot
-  // reach production by accident.
+  // One SET_* placeholder remains. The D1 database id is not committed: scripts/prepare-production-clerk-d1-config.mjs
+  // injects it from the PRODUCTION_D1_DATABASE_ID secret at deploy time, into a generated file. Wrangler refuses to
+  // deploy while the placeholder remains, so an unfinished config cannot reach production by accident.
   //
   // The account comes from CLOUDFLARE_ACCOUNT_ID at deploy time, so no account id is committed here.
   // The BETA_ prefix on Worker code env names (such as BETA_INVITE_TOKEN) is inherited from the shared Worker source.
   // It does not mean this is a beta Worker.
   //
-  // The Worker name is distinct from gfc-production (which owns app.gfcweather.com today) and gfc-beta.
-  // Cloudflare allows one Worker per custom domain, so the hostname below must be chosen at cutover.
+  // The Worker name is distinct from gfc-production (which owns app.gfcweather.com until cutover) and gfc-beta.
+  // Cloudflare allows one Worker per custom domain, so deploying this one moves app.gfcweather.com to it.
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
   "name": "gfc-production-clerk-d1",
   "main": "./beta-clerk-d1-worker.mjs",
@@ -22,7 +21,7 @@
   "workers_dev": false,
   "routes": [
     {
-      "pattern": "SET_PRODUCTION_CLERK_D1_HOSTNAME",
+      "pattern": "app.gfcweather.com",
       "custom_domain": true
     }
   ],
@@ -72,13 +71,13 @@
     { "name": "DESKTOP_SIGN_IN_TICKET_RATE_LIMIT", "namespace_id": "2210", "simple": { "limit": 10, "period": 60 } }
   ],
   "vars": {
-    "PUBLIC_ORIGIN": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME",
+    "PUBLIC_ORIGIN": "https://app.gfcweather.com",
     // Auto-TSTM ships with v3. Guidance is read from TSTM_BUCKET, which tstm-ingest.yml fills once the
     // TSTM_PRODUCTION_PUBLISH_ENABLED repository variable is true (see the cutover runbook).
     "TSTM_GENERATION_ENABLED": "true",
     // Premium users can keep creating and editing hosted custom products after v3.
     "CUSTOM_PRODUCTS_HOSTED_ENABLED": "true",
-    "CORS_ALLOWED_ORIGINS": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME"
+    "CORS_ALLOWED_ORIGINS": "https://app.gfcweather.com"
   },
   // Daily Stripe cleanup only. Beta's TSTM status sync (gfc-beta, Better Stack) is not registered here.
   "triggers": {
