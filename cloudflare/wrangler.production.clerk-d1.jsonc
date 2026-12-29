@@ -76,7 +76,8 @@
     // Auto-TSTM ships with v3. Guidance is read from TSTM_BUCKET, which tstm-ingest.yml fills once the
     // TSTM_PRODUCTION_PUBLISH_ENABLED repository variable is true (see the cutover runbook).
     "TSTM_GENERATION_ENABLED": "true",
-    "CUSTOM_PRODUCTS_HOSTED_ENABLED": "false",
+    // Premium users can keep creating and editing hosted custom products after v3.
+    "CUSTOM_PRODUCTS_HOSTED_ENABLED": "true",
     "CORS_ALLOWED_ORIGINS": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME"
   },
   // Daily Stripe cleanup only. Beta's TSTM status sync (gfc-beta, Better Stack) is not registered here.

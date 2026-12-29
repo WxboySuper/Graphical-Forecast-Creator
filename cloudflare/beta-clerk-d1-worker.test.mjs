@@ -1467,6 +1467,31 @@ test('custom product creation retries a concurrent slot collision', async () => 
   });
 });
 
+test('production configuration lets Premium users create and edit custom products and refuses other users', async () => {
+  const production = parseJsonc(await readFile(new URL('./wrangler.production.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  const db = new D1Mock();
+  const env = { ...createEnv(db), CUSTOM_PRODUCTS_HOSTED_ENABLED: production.vars.CUSTOM_PRODUCTS_HOSTED_ENABLED };
+  await withClerkFetch(async () => {
+    assert.equal((await createProduct(env, hostedProduct())).status, 403);
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    assert.equal((await createProduct(env, hostedProduct())).status, 403);
+    assert.equal(db.customProducts.size, 0);
+
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+    const created = await createProduct(env, hostedProduct());
+    assert.equal(created.status, 200, await created.clone().text());
+    const updated = await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, label: 'Updated', updatedAt: '2026-10-02T00:00:00.000Z' }));
+    assert.equal(updated.status, 200, await updated.clone().text());
+
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    assert.equal((await patchProduct(env, 'product-1', 2, hostedProduct({ version: 3, label: 'Refused', updatedAt: '2026-10-03T00:00:00.000Z' }))).status, 403);
+    const listed = await call('/api/custom-products', env);
+    assert.equal(listed.status, 200);
+    assert.match(await listed.text(), /"Updated"/);
+    assert.equal((await call('/api/custom-products/product-1', env, { method: 'DELETE', body: { expectedVersion: 2 } })).status, 200);
+  });
+});
+
 test('hosted custom product writes fail closed unless CUSTOM_PRODUCTS_HOSTED_ENABLED is exactly true', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
