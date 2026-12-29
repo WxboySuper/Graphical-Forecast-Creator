@@ -7,6 +7,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
+#### Fixed
+
+- **Year in Forecasting:** The public recap no longer says three forecasts are needed before your own recap opens.
+
 #### Added
 
 - **Winter workspace:** Winter forecasting is available in the production app.

@@ -26,9 +26,6 @@ export const GENERIC_YEAR_DATA = {
   },
 } as const;
 
-/** Forecasts this calendar year needed before the personal recap replaces the generic one. */
-export const PERSONAL_RECAP_MIN_FORECASTS = 3;
-
 export const GENERIC_SCENES = ['cover', 'tornadoes', 'biggest-days', 'other-reports', 'community', 'nudge'] as const;
 export type GenericSceneId = (typeof GENERIC_SCENES)[number];
 
