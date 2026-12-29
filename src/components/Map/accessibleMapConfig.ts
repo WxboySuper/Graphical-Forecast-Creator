@@ -8,6 +8,7 @@
  */
 import type { MapOptions } from 'ol/Map';
 import Zoom from 'ol/control/Zoom';
+import { defaults as defaultInteractions } from 'ol/interaction/defaults';
 
 export interface AccessibleMapConfigOptions
   extends Omit<MapOptions, 'target' | 'keyboardEventTarget'> {
@@ -39,6 +40,7 @@ export const createAccessibleMapConfig = ({
   target,
   controls,
   zoomOnlyControls = false,
+  interactions,
   ...rest
 }: AccessibleMapConfigOptions): MapOptions => {
   let resolvedControls = controls;
@@ -50,6 +52,9 @@ export const createAccessibleMapConfig = ({
     ...rest,
     target,
     keyboardEventTarget: target,
+    // OpenLayers otherwise ignores drag and wheel on a focusable target until it has
+    // focus, and AccessibleMapViewport gives focus up after every pointer press.
+    interactions: interactions ?? defaultInteractions({ onFocusOnly: false }),
     ...(resolvedControls !== undefined ? { controls: resolvedControls } : {}),
   };
 };

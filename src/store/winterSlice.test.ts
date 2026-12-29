@@ -103,6 +103,33 @@ describe('winter slice', () => {
     expect(reducer(duplicate, updateWinterWindow({ ...windowEntry, id: 'missing' })).forecast.windows).toEqual([windowEntry]);
   });
 
+  test('undoes a window delete together with the areas and timeline links it removed', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, addWinterWindow(windowEntry));
+    state = reducer(state, addWinterArea({ ...area, windowId: 'window-1' }));
+    state = reducer(state, addWinterTimelineEntry(timelineEntry));
+    const beforeDelete = state.forecast;
+
+    state = reducer(state, removeWinterWindow('window-1'));
+    expect(state.forecast.windows).toEqual([]);
+
+    state = reducer(state, undoWinterEdit());
+    expect(state.forecast.windows).toEqual(beforeDelete.windows);
+    expect(state.forecast.areas).toEqual(beforeDelete.areas);
+    expect(state.forecast.timeline).toEqual(beforeDelete.timeline);
+  });
+
+  test('a window edit joins undo history and a no-op edit does not', () => {
+    let state = reducer(undefined, addWinterWindow(windowEntry));
+    const past = state.past.length;
+    state = reducer(state, updateWinterWindow(windowEntry));
+    expect(state.past).toHaveLength(past);
+    state = reducer(state, updateWinterWindow({ ...windowEntry, name: 'Renamed' }));
+    expect(state.past).toHaveLength(past + 1);
+    state = reducer(state, undoWinterEdit());
+    expect(state.forecast.windows[0].name).toBe(windowEntry.name);
+  });
+
   test('removes entries by ID', () => {
     let next = reducer(undefined, addWinterWindow(windowEntry));
     next = reducer(next, addWinterLayer(layer));
@@ -174,7 +201,7 @@ describe('winter slice', () => {
     expect(state.forecast.layers[0].visible).toBe(false);
   });
 
-  test('undo leaves windows, timeline, discussion, and unit edits intact', () => {
+  test('undo steps back over window and timeline edits but leaves discussion and unit edits intact', () => {
     let state = reducer(undefined, addWinterLayer(layer));
     state = reducer(state, addWinterArea(area));
     state = reducer(state, setWinterWindows([windowEntry]));
@@ -185,9 +212,9 @@ describe('winter slice', () => {
     state = reducer(state, undoWinterEdit());
 
     expect(state.forecast.layers).toEqual([layer]);
-    expect(state.forecast.areas).toEqual([]);
+    expect(state.forecast.areas).toEqual([area]);
     expect(state.forecast.windows).toEqual([windowEntry]);
-    expect(state.forecast.timeline).toEqual([timelineEntry]);
+    expect(state.forecast.timeline).toEqual([]);
     expect(state.forecast.discussion).toBe('Updated after drawing.');
     expect(state.forecast.amountUnit).toBe('centimeters');
 

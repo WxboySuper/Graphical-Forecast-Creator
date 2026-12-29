@@ -3,6 +3,8 @@ import type Geometry from "ol/geom/Geometry";
 import Polygon from "ol/geom/Polygon";
 import { Modify, Snap } from "ol/interaction";
 import type OLMap from "ol/Map";
+import Collection from "ol/Collection";
+import type { Interaction } from "ol/interaction";
 import VectorSource from "ol/source/Vector";
 
 import {
@@ -224,5 +226,81 @@ describe("openLayersForecastEditInteractions", () => {
     expect(onModifyEnd).toHaveBeenCalledTimes(2);
     expect(onModifyEnd).toHaveBeenNthCalledWith(1, [edited], false);
     expect(onModifyEnd).toHaveBeenNthCalledWith(2, [catEdited], true);
+  });
+});
+
+describe("forecast edit filter refresh", () => {
+  test("re-indexes editable features after the active tier changes", () => {
+    const vectorSource = new VectorSource();
+    const catSource = new VectorSource();
+    const fivePercent = makeFeature({ outlookType: "tornado", probability: "5%" });
+    const tenPercent = makeFeature({ outlookType: "tornado", probability: "10%" });
+    vectorSource.addFeatures([fivePercent, tenPercent]);
+    let probability = "5%";
+    // Only the interaction collection is needed; ol/Map needs browser APIs jsdom lacks.
+    const interactionList = new Collection<Interaction>();
+    const map = {
+      addInteraction: (interaction: Interaction) => interactionList.push(interaction),
+      removeInteraction: (interaction: Interaction) => interactionList.remove(interaction),
+      getInteractions: () => interactionList,
+    } as unknown as OLMap;
+
+    const interactions = registerForecastEditInteractions({
+      map,
+      vectorSource,
+      catSource,
+      ghostSource: new VectorSource(),
+      isCustomMode: () => false,
+      activeCustomCategoryId: () => undefined,
+      activeOutlookType: () => "tornado",
+      activeProbability: () => probability,
+      onModifyEnd: jest.fn(),
+    });
+    // Modify's segment index is private; it is the set of features a pointer can grab.
+    const editable = () =>
+      (interactions.modify as unknown as { features_: Feature<Geometry>[] }).features_;
+
+    expect(editable()).toEqual([fivePercent]);
+    const modifyPosition = () => interactionList.getArray().indexOf(interactions.modify);
+    const positionBefore = modifyPosition();
+
+    // Without a refresh, OpenLayers keeps indexing the features that matched when they were added.
+    probability = "10%";
+    expect(editable()[0]).toBe(fivePercent);
+    interactions.refreshFilters();
+    expect(editable()).toHaveLength(1);
+    expect(editable()[0]).toBe(tenPercent);
+
+    probability = "5%";
+    interactions.refreshFilters();
+    expect(editable()).toHaveLength(1);
+    expect(editable()[0]).toBe(fivePercent);
+    expect(modifyPosition()).toBe(positionBefore);
+    expect(interactionList.getArray()).toContain(interactions.modify);
+  });
+
+  test("refresh is a no-op after the map removed the interactions", () => {
+    const interactionList = new Collection<Interaction>();
+    const map = {
+      addInteraction: (interaction: Interaction) => interactionList.push(interaction),
+      removeInteraction: (interaction: Interaction) => interactionList.remove(interaction),
+      getInteractions: () => interactionList,
+    } as unknown as OLMap;
+    const interactions = registerForecastEditInteractions({
+      map,
+      vectorSource: new VectorSource(),
+      catSource: new VectorSource(),
+      ghostSource: new VectorSource(),
+      isCustomMode: () => false,
+      activeCustomCategoryId: () => undefined,
+      activeOutlookType: () => "tornado",
+      activeProbability: () => "5%",
+      onModifyEnd: jest.fn(),
+    });
+    const removed = interactions.modify;
+    interactionList.clear();
+
+    expect(() => interactions.refreshFilters()).not.toThrow();
+    expect(interactions.modify).toBe(removed);
   });
 });

@@ -67,6 +67,13 @@ export const storedForecastToLegacyFields = (forecast: WinterForecast): WinterEd
   timeline: storedTimelineToLegacy({ entries: forecast.timeline, overrides: [] }),
 });
 
+/**
+ * Falls back to the first live window whenever the editor has no live selection. That covers an undo that removes the
+ * selected window, and an undo that restores the last window after a delete cleared the selection.
+ */
+const resolveActiveWindowId = (activeWindowId: string | null, windows: WinterForecast['windows']): string | null =>
+  activeWindowId !== null && windows.some((window) => window.id === activeWindowId) ? activeWindowId : (windows[0]?.id ?? null);
+
 /** Builds the legacy document from precomputed layer, area, window, and timeline projections. */
 export const projectWinterDocParts = (
   editor: WinterEditorFields,
@@ -75,7 +82,7 @@ export const projectWinterDocParts = (
   version: 1,
   title: parts.title,
   amountUnit: parts.amountUnit,
-  activeWindowId: editor.activeWindowId,
+  activeWindowId: resolveActiveWindowId(editor.activeWindowId, parts.windows),
   activeLayerId: editor.activeLayerId,
   windows: storedWindowsToLegacy({ windows: parts.windows, overrides: editor.windows }),
   layers: parts.layers,

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
+import { CLIENT_PLATFORMS, readClientPlatform } from './telemetry/events.mjs';
 import { withPing } from './discord-ping.mjs';
 import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
+import { clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
+import { firebaseIdToken, firebaseProject, firebaseSigningKey } from './firebase-test-helpers.mjs';
 import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
@@ -197,31 +200,20 @@ test('visit and active accept the body-less pings the app and marketing site act
   assert.equal(eventNoType.status, 400);
 });
 
-// Throwaway Firebase-style signing key, generated per run. The JWKS endpoint is replaced by env.JWKS_FETCH.
-const firebaseProject = 'gfc-test';
-const firebaseKid = 'firebase-test-key';
-const firebaseSigning = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
-const firebaseJwk = { ...(await crypto.subtle.exportKey('jwk', firebaseSigning.publicKey)), kid: firebaseKid };
-async function firebaseIdToken(sub) {
-  const header = base64url({ alg: 'RS256', kid: firebaseKid });
-  const seconds = Math.floor(NOW / 1000);
-  const payload = base64url({ iss: `https://securetoken.google.com/${firebaseProject}`, aud: firebaseProject, exp: seconds + 3600, iat: seconds, auth_time: seconds, sub });
-  const message = `${header}.${payload}`;
-  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', firebaseSigning.privateKey, new TextEncoder().encode(message));
-  return `${message}.${Buffer.from(signature).toString('base64url')}`;
-}
+// Firebase-style signing key shared with the Clerk suite, generated per run. The JWKS endpoint is replaced by env.JWKS_FETCH.
+const firebaseKey = await firebaseSigningKey();
 const activeEnv = (allowedOrigins) => {
   resetKeyCache();
   return Object.assign(baseEnv(), {
     FIREBASE_PROJECT_ID: firebaseProject,
     TELEMETRY_ALLOWED_ORIGINS: allowedOrigins,
-    JWKS_FETCH: async () => Response.json({ keys: [firebaseJwk] }, { headers: { 'cache-control': 'max-age=3600' } }),
+    JWKS_FETCH: async () => Response.json({ keys: [firebaseKey.jwk] }, { headers: { 'cache-control': 'max-age=3600' } }),
   });
 };
 
 test('successful active pings count live users, beta users apart, and localhost not at all', async () => {
   const env = activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com,http://localhost:5173');
-  const ping = (origin, sub) => firebaseIdToken(sub).then((token) => post('/v1/active', { env, headers: { origin, authorization: `Bearer ${token}` } }));
+  const ping = (origin, sub) => firebaseIdToken(firebaseKey, { sub, nowMs: NOW }).then((token) => post('/v1/active', { env, headers: { origin, authorization: `Bearer ${token}` } }));
   const liveCount = () => env.TELEMETRY_DB.counts.get('active|2026-11-17');
   const betaCount = () => env.TELEMETRY_DB.counts.get('beta_active|2026-11-17');
 
@@ -331,11 +323,15 @@ test('event allowlist rejects unknown names and fields', () => {
   assert.equal(ALLOWED_EVENTS.includes('winter_workspace_opened'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_window_created'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_area_drawn'), true);
+  for (const event of ['winter_window_updated', 'winter_window_deleted', 'winter_timeline_updated', 'winter_timeline_deleted']) {
+    assert.equal(ALLOWED_EVENTS.includes(event), true, event);
+  }
   assert.equal(ALLOWED_EVENTS.includes('winter_exported'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_sample_loaded'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_layout_used'), true);
   assert.equal(ALLOWED_EVENTS.includes('forecast_shared'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_opened'), true);
+  assert.equal(ALLOWED_EVENTS.includes('account_activity_viewed'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_last_scene_reached'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_guess'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_voice_switched'), true);
@@ -364,10 +360,37 @@ test('event writes only approved blobs and one count, using country or XX', asyn
   const env = baseEnv();
   const response = await post('/v1/event', { env, body: { event: 'page_view', detail: '/forecast', version: '2.1.0' } });
   assert.equal(response.status, 204);
-  assert.deepEqual(env.TELEMETRY_EVENTS.points, [{ blobs: ['page_view', '/forecast', '2.1.0', 'US'], doubles: [1] }]);
+  assert.deepEqual(env.TELEMETRY_EVENTS.points, [{ blobs: ['page_view', '/forecast', '2.1.0', 'US', 'web'], doubles: [1] }]);
   const fallback = await post('/v1/event', { env, body: { event: 'error_shown', version: '2.1' }, cf: {} });
   assert.equal(fallback.status, 204);
   assert.equal(env.TELEMETRY_EVENTS.points[1].blobs[3], 'XX');
+});
+
+test('desktop launches and platform markers are stored as a fifth blob, and browsers default to web', async () => {
+  assert.equal(ALLOWED_EVENTS.includes('desktop_launch'), true);
+  assert.deepEqual(CLIENT_PLATFORMS, ['web', 'desktop-windows', 'desktop-linux', 'desktop-mac', 'desktop-other']);
+  const env = baseEnv();
+  assert.equal((await post('/v1/event?platform=desktop-windows', { env, body: { event: 'desktop_launch', version: '2.1.0' } })).status, 204);
+  assert.equal((await post('/v1/event?platform=desktop-mac', { env, body: { event: 'page_view', detail: '/forecast', version: '2.1.0' } })).status, 204);
+  assert.equal((await post('/v1/event', { env, body: { event: 'page_view', detail: '/forecast', version: '2.1.0' } })).status, 204);
+  assert.deepEqual(env.TELEMETRY_EVENTS.points.map((point) => point.blobs), [
+    ['desktop_launch', '', '2.1.0', 'US', 'desktop-windows'],
+    ['page_view', '/forecast', '2.1.0', 'US', 'desktop-mac'],
+    ['page_view', '/forecast', '2.1.0', 'US', 'web'],
+  ]);
+});
+
+test('an unknown platform marker is refused, and the marker does not change the body check', async () => {
+  const env = baseEnv();
+  const unknown = await post('/v1/event?platform=desktop-chromeos', { env, body: { event: 'page_view', version: '2.1.0' } });
+  assert.equal(unknown.status, 400);
+  assert.deepEqual(await unknown.json(), { error: 'Invalid platform' });
+  assert.equal(env.TELEMETRY_EVENTS.points.length, 0);
+  assert.equal(readClientPlatform(new Request('https://telemetry.gfcweather.com/v1/event?platform=web')), 'web');
+  assert.equal(readClientPlatform(new Request('https://telemetry.gfcweather.com/v1/event?platform=')), null);
+  assert.equal(readClientPlatform(new Request('https://telemetry.gfcweather.com/v1/event')), 'web');
+  // A body-only request with no query marker is the same request an older Worker already accepts.
+  assert.equal((await post('/v1/event', { env, body: { event: 'page_view', version: '2.1.0' } })).status, 204);
 });
 
 test('strict CORS, payload caps, and unauthenticated admin paths fail safely', async () => {
@@ -459,6 +482,8 @@ test('admin query builders validate filters and keep the endpoint queries separa
   assert.deepEqual(parseEventFilters(new URL('https://telemetry.gfcweather.com/admin/events?event=page_view&version=2.1.0')), { event: 'page_view', version: '2.1.0' });
   assert.deepEqual(parseEventFilters(new URL('https://telemetry.gfcweather.com/admin/events?event=unknown')), { error: 'Unknown event' });
   assert.match(buildEventsQuery(7, 'page_view', '2.1.0'), /blob1 = 'page_view'.*blob3 = '2\.1\.0'/);
+  assert.match(buildEventsQuery(7), /blob5 AS platform/);
+  assert.match(buildEventsQuery(7), /GROUP BY event, detail, version, platform, day/);
   assert.match(buildPagesQuery(7), /blob1 = 'page_view'/);
   assert.match(buildLocationsQuery(7), /blob4 AS country/);
 });
@@ -884,4 +909,22 @@ test('a digest 400 about something other than forum fields is not retried', asyn
   const errors = await captureErrors(() => worker.scheduled({ cron: '0 13 * * *' }, env));
   assert.equal(attempts, 1);
   assert.deepStrictEqual(errors, [['Telemetry Discord digest failed', 'Discord webhook returned 400']]);
+});
+
+test('a signed-in Clerk session pings the active counter from an authorized app origin', async () => {
+  const key = await clerkSigningKey();
+  const env = Object.assign(activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com'), clerkEnv(key.publicPem));
+  const response = await post('/v1/active', { env, headers: { origin: 'https://app.gfcweather.com', authorization: `Bearer ${await clerkSessionToken({}, key)}` } });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://app.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('active|2026-11-17'), 1);
+});
+
+test('a Clerk session signed by an unknown key does not reach the active counter', async () => {
+  const trusted = await clerkSigningKey();
+  const env = Object.assign(activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com'), clerkEnv(trusted.publicPem));
+  const attacker = await clerkSigningKey();
+  const response = await post('/v1/active', { env, headers: { origin: 'https://app.gfcweather.com', authorization: `Bearer ${await clerkSessionToken({}, attacker)}` } });
+  assert.equal(response.status, 401);
+  assert.equal(env.TELEMETRY_DB.counts.get('active|2026-11-17'), undefined);
 });

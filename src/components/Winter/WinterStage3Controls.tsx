@@ -117,7 +117,7 @@ interface WinterLayoutFeedbackPromptProps {
 }
 
 const WinterLayoutFeedbackPrompt = ({ sending, error, onDismiss, onPreference }: WinterLayoutFeedbackPromptProps) => (
-  <section aria-labelledby="winter-layout-feedback-title" className="w-[min(20rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-background p-3 text-foreground shadow-lg">
+  <section aria-labelledby="winter-layout-feedback-title" className="winter-layout-feedback rounded-lg border border-border bg-background p-3 text-foreground shadow-lg">
     <div className="flex items-start justify-between gap-3">
       <div>
         <h2 id="winter-layout-feedback-title" className="text-sm font-semibold">Which Winter layout do you prefer?</h2>

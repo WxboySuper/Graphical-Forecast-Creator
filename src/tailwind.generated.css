@@ -675,9 +675,6 @@
   .w-\[calc\(100\%-1\.5rem\)\] {
     width: calc(100% - 1.5rem);
   }
-  .w-\[min\(20rem\,calc\(100vw-1\.5rem\)\)\] {
-    width: min(20rem, calc(100vw - 1.5rem));
-  }
   .w-full {
     width: 100%;
   }

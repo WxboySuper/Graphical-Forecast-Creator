@@ -66,7 +66,7 @@ export const WinterCompare: React.FC<WinterCompareProps> = ({ doc, onOpenWindow,
         </button>
       </div>
       {doc.windows.length === 0 ? (
-        <p className="winter-empty">No time windows yet. Create windows in the Windows tab, then compare them here.</p>
+        <p className="winter-empty">No time windows yet. Create windows first, then compare them here.</p>
       ) : (
         <div className="winter-compare__grid">
           {doc.windows.map((window) => {

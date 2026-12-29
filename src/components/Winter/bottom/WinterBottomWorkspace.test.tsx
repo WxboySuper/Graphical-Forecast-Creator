@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
 import { useWinterForecast } from '../core/useWinterForecast';
-import type { WinterArea } from '../core/winterTypes';
+import type { WinterArea, WinterForecastDoc } from '../core/winterTypes';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { downloadDataUrl, exportMapAsImage, getFormattedDate } from '../../../utils/exportUtils';
 import { WinterBottomWorkspace } from './WinterBottomWorkspace';
@@ -67,6 +67,17 @@ describe('WinterBottomWorkspace', () => {
     jest.mocked(exportMapAsImage).mockReset();
     jest.mocked(downloadDataUrl).mockClear();
     jest.mocked(getFormattedDate).mockReturnValue('2026-04-22 15:49');
+  });
+
+  it('keeps the Windows tab wording in the bottom layout, where that tab exists', async () => {
+    jest.mocked(useWinterForecast).mockReturnValue({
+      ...mockController,
+      doc: { ...mockController.doc, windows: [], activeWindowId: null },
+    } as unknown as ReturnType<typeof useWinterForecast>);
+    render(<WinterBottomWorkspace />);
+    expect(await screen.findByRole('tabpanel', { name: 'Map' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Areas' }));
+    expect(screen.getByText('Create a time window in the Windows tab to draw areas.')).toBeInTheDocument();
   });
 
   it('renders the workspace and switches map controls and surfaces', async () => {
@@ -202,6 +213,44 @@ describe('WinterBottomWorkspace', () => {
     expect(timelineUpdater?.(mockController.doc).timeline).toContainEqual(expect.objectContaining({
       title: 'Bottom note', time: 'Sat 2:00 AM', windowId: 'w3',
     }));
+  });
+
+  it('edits and deletes windows through the shared controller update', () => {
+    jest.mocked(mockController.updateDoc).mockClear();
+    jest.mocked(trackEvent).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit window Thursday night' }));
+    const windowForm = screen.getByRole('form', { name: 'Edit time window' });
+    fireEvent.change(within(windowForm).getByLabelText('Name'), { target: { value: 'Thursday late' } });
+    fireEvent.click(within(windowForm).getByRole('button', { name: 'Save changes' }));
+    const renameUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
+    expect(renameUpdater?.(mockController.doc).windows[0]).toMatchObject({ id: 'w1', name: 'Thursday late' });
+    expect(trackEvent).toHaveBeenCalledWith('winter_window_updated', 'period');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete window Thursday night' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete window' }));
+    const deleteUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
+    const afterDelete = (deleteUpdater as ((doc: WinterForecastDoc) => WinterForecastDoc) | undefined)?.(mockController.doc);
+    expect(afterDelete?.windows.some((window) => window.id === 'w1')).toBe(false);
+    expect(afterDelete?.areas.some((area) => area.windowId === 'w1')).toBe(false);
+    expect(afterDelete?.timeline.find((entry) => entry.id === 't1')?.windowId).toBeNull();
+    expect(trackEvent).toHaveBeenCalledWith('winter_window_deleted', 'period');
+
+  });
+
+  it('deletes a timeline entry through the shared controller update', () => {
+    jest.mocked(mockController.updateDoc).mockClear();
+    jest.mocked(trackEvent).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete entry Storm exits, cold air rushes in' }));
+    const entryUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
+    const afterEntryDelete = (entryUpdater as ((doc: WinterForecastDoc) => WinterForecastDoc) | undefined)?.(mockController.doc);
+    expect(afterEntryDelete?.timeline.some((entry) => entry.id === 't5')).toBe(false);
+    expect(trackEvent).toHaveBeenCalledWith('winter_timeline_deleted', 'unlinked');
   });
 
   it('returns to the map before exporting, so the capture is never of a hidden map', async () => {

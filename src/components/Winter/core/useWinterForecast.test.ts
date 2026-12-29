@@ -8,6 +8,7 @@ import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { convertDocAmounts, createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
 import { legacyDocToStoredForecast } from './winterReduxModel';
 import type { WinterArea } from './winterTypes';
+import { removeWindowFromDoc } from './winterWindowEdits';
 import winterReducer, {
   selectWinterAreas,
   selectWinterCanRedo,
@@ -766,15 +767,8 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.timeline.find((item) => item.id === 't-new')?.time).toBe('Sun 7:30 AM');
   });
 
-  it('keeps window and timeline edits out of drawing undo history', () => {
+  it('records window and timeline edits in the same undo history as drawing', () => {
     const { result, store } = renderSampleHook();
-    act(() => {
-      result.current.commitAreas((areas) => [...areas, area('p-history')]);
-    });
-    act(() => {
-      result.current.undo();
-    });
-    expect(selectWinterCanRedo(store.getState())).toBe(true);
     act(() => {
       result.current.updateDoc((previous) => ({
         ...previous,
@@ -782,15 +776,130 @@ describe('useWinterForecast', () => {
         timeline: [...previous.timeline, { id: 't-history', time: 'Sun 9:00 PM', title: 'Band exits', note: '', windowId: 'w-history' }],
       }));
     });
-    expect(selectWinterCanRedo(store.getState())).toBe(true);
+    expect(selectWinterCanUndo(store.getState())).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterWindows(store.getState()).some((window) => window.id === 'w-history')).toBe(false);
+    expect(selectWinterTimelineEntries(store.getState()).some((item) => item.id === 't-history')).toBe(false);
     act(() => {
       result.current.redo();
     });
-    expect(result.current.doc.areas.some((item) => item.id === 'p-history')).toBe(true);
     expect(selectWinterWindows(store.getState()).some((window) => window.id === 'w-history')).toBe(true);
     expect(selectWinterTimelineEntries(store.getState()).some((item) => item.id === 't-history')).toBe(true);
     expect(result.current.doc.windows.some((window) => window.id === 'w-history')).toBe(true);
     expect(result.current.doc.timeline.some((item) => item.id === 't-history')).toBe(true);
+  });
+
+  it('does not coalesce an area edit into an earlier area step after a window edit', () => {
+    const { result, store } = renderSampleHook();
+    const areaId = result.current.doc.areas[0].id;
+    const categoryOf = () => result.current.doc.areas.find((item) => item.id === areaId)?.categoryId;
+    const categories = result.current.doc.layers[0].categories.map((category) => category.id);
+    const [first, second, third] = categories;
+    act(() => {
+      result.current.commitAreas((areas) => areas.map((item) => (item.id === areaId ? { ...item, categoryId: first } : item)), `${areaId}:category`);
+    });
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((window, index) => (index === 0 ? { ...window, name: 'Renamed in between' } : window)),
+      }));
+    });
+    act(() => {
+      result.current.commitAreas((areas) => areas.map((item) => (item.id === areaId ? { ...item, categoryId: third } : item)), `${areaId}:category`);
+    });
+    expect(categoryOf()).toBe(third);
+    act(() => {
+      result.current.undo();
+    });
+    // Undo reverts only the last step (the category change made after the window edit).
+    expect(categoryOf()).toBe(first);
+    expect(selectWinterWindows(store.getState())[0].name).toBe('Renamed in between');
+    expect(second).toBeDefined();
+  });
+
+  it('undoes a window delete with its areas as one step', () => {
+    const { result, store } = renderSampleHook();
+    const windowId = result.current.doc.windows[0].id;
+    const areaCount = result.current.doc.areas.filter((item) => item.windowId === windowId).length;
+    expect(areaCount).toBeGreaterThan(0);
+    const windowCount = result.current.doc.windows.length;
+    act(() => {
+      result.current.updateDoc((previous) => removeWindowFromDoc(previous, windowId));
+    });
+    expect(selectWinterWindows(store.getState())).toHaveLength(windowCount - 1);
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterWindows(store.getState())).toHaveLength(windowCount);
+    expect(result.current.doc.areas.filter((item) => item.windowId === windowId)).toHaveLength(areaCount);
+    expect(selectWinterCanRedo(store.getState())).toBe(true);
+  });
+
+  it('undo and redo of a window and timeline time edit restore the exact typed labels', () => {
+    const { result, store } = renderSampleHook();
+    const windowId = result.current.doc.windows[0].id;
+    const entryId = result.current.doc.timeline[0].id;
+    const storedWindowBefore = selectWinterWindows(store.getState())[0].startsAt;
+    const storedEntryBefore = selectWinterTimelineEntries(store.getState())[0].at;
+    // Same stored instants, different text: a label-only edit that still records a step.
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((item) => (item.id === windowId ? { ...item, starts: 'Thu Dec 17 7pm' } : item)),
+        timeline: previous.timeline.map((item) => (item.id === entryId ? { ...item, time: 'Thu 4pm' } : item)),
+      }));
+    });
+    expect(selectWinterWindows(store.getState())[0].startsAt).toBe(storedWindowBefore);
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((item) => (item.id === windowId ? { ...item, starts: 'Thu Dec 17, 8:00 PM' } : item)),
+        timeline: previous.timeline.map((item) => (item.id === entryId ? { ...item, time: 'Thu 5pm' } : item)),
+      }));
+    });
+    expect(selectWinterWindows(store.getState())[0].startsAt).not.toBe(storedWindowBefore);
+    expect(selectWinterTimelineEntries(store.getState())[0].at).not.toBe(storedEntryBefore);
+
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterWindows(store.getState())[0].startsAt).toBe(storedWindowBefore);
+    expect(selectWinterTimelineEntries(store.getState())[0].at).toBe(storedEntryBefore);
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17 7pm');
+    expect(result.current.doc.timeline[0].time).toBe('Thu 4pm');
+
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17, 8:00 PM');
+    expect(result.current.doc.timeline[0].time).toBe('Thu 5pm');
+  });
+
+  it('records a label-only window time edit as one undo step', () => {
+    const { result, store } = renderSampleHook();
+    const windowId = result.current.doc.windows[0].id;
+    const storedBefore = selectWinterWindows(store.getState());
+    expect(selectWinterCanUndo(store.getState())).toBe(false);
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((item) => (item.id === windowId ? { ...item, starts: 'Thu Dec 17 7pm' } : item)),
+      }));
+    });
+    expect(selectWinterWindows(store.getState())).toEqual(storedBefore);
+    expect(selectWinterCanUndo(store.getState())).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17, 7:00 PM');
+    expect(selectWinterCanUndo(store.getState())).toBe(false);
+    expect(selectWinterCanRedo(store.getState())).toBe(true);
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17 7pm');
   });
 
   it('writes discussion edits to the slice and the envelope', () => {

@@ -10,10 +10,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import type { AppDispatch } from '../../../store';
-import type { WinterState } from '../../../store/winterSlice';
+import type { WinterCollectionsPatch, WinterState, WinterTimeLabels } from '../../../store/winterSlice';
 import { forgetWinterAccountLoaded, isWinterAccountLoaded, markWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import {
   coalesceWinterAreas,
+  recordWinterTimeLabelEdit,
   redoWinterEdit,
   replaceWinterForecast,
   selectWinterCanRedo,
@@ -21,11 +22,11 @@ import {
   selectWinterForecast,
   changeWinterAmountUnit,
   setWinterAreas,
+  setWinterCollections,
   setWinterDiscussion,
   setWinterLayers,
-  setWinterTimelineEntries,
+  setWinterTimeLabels,
   setWinterTitle,
-  setWinterWindows,
   undoWinterEdit,
 } from '../../../store/winterSlice';
 import { useWinterAutoSave } from '../../../hooks/useWinterAutoSave';
@@ -41,6 +42,7 @@ import {
 import {
   editorFieldsFromDoc,
   editorOverridesFromLayers,
+  isEqual,
   legacyDocToStoredForecast,
   projectWinterDoc,
   projectWinterDocParts,
@@ -54,7 +56,7 @@ import {
 import { resolveInitialWinterState, resolveWinterRestore, type WinterRestoreState } from './winterRestore';
 import { useWinterHistoryShortcuts } from './winterHistoryShortcuts';
 import { convertThresholdLabel } from './winterModel';
-import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
+import type { WinterArea, WinterForecastDoc, WinterTimelineEntry, WinterTool, WinterWindow } from './winterTypes';
 import type { WinterAmountUnit, WinterForecast } from '../../../types/winter';
 
 const AUTOSAVE_DELAY_MS = 450;
@@ -105,12 +107,45 @@ const relabelThresholdsAfterUnitStep = (
   ));
 };
 
+/** The free-text window and timeline rows the editor keeps. Their typed labels live in the slice so undo history restores them. */
+const timeLabelsOf = (fields: { windows: WinterWindow[]; timeline: WinterTimelineEntry[] }): WinterTimeLabels => ({
+  windows: fields.windows,
+  timeline: fields.timeline,
+});
+
+/**
+ * Keeps the slice's time labels in step with an update. A stored change already recorded its step with the labels it
+ * started from, so only the mirror changes. A label-only edit records its own step.
+ */
+const dispatchTimeLabelUpdate = (
+  dispatch: AppDispatch,
+  store: { getState: () => { winter: WinterState } },
+  pastBefore: WinterState['past'],
+  nextLabels: WinterTimeLabels,
+): void => {
+  if (store.getState().winter.past !== pastBefore) dispatch(setWinterTimeLabels(nextLabels));
+  else dispatch(recordWinterTimeLabelEdit(nextLabels));
+};
+
+/** After undo or redo, the editor shows the typed labels that the restored step recorded. */
+const syncEditorTimeLabels = (
+  store: { getState: () => { winter: WinterState } },
+  setEditor: (update: (previous: WinterEditorFields) => WinterEditorFields) => void,
+): void => {
+  const { windows, timeline } = store.getState().winter.timeLabels;
+  setEditor((previous) => ({ ...previous, windows, timeline }));
+};
+
 const dispatchFieldUpdates = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
   if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
-  if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-  if (update.areasChanged) dispatch(setWinterAreas(update.areas));
-  if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+  // Windows, areas, and timeline share one undo step, so a window delete undoes as a whole.
+  const collections: WinterCollectionsPatch = {
+    ...(update.windowsChanged ? { windows: update.windows } : {}),
+    ...(update.areasChanged ? { areas: update.areas } : {}),
+    ...(update.timelineChanged ? { timeline: update.timeline } : {}),
+  };
+  if (Object.keys(collections).length > 0) dispatch(setWinterCollections(collections));
 };
 
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
@@ -221,6 +256,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const keepsLiveForecast = isWinterAccountLoaded(store, userId);
     const { forecast: restoredForecast, editor: restoredEditor, overrides } = resolveRestoredState(store, keepsLiveForecast, restore);
     if (!keepsLiveForecast) dispatch(replaceWinterForecast(restore.forecast));
+    dispatch(setWinterTimeLabels(timeLabelsOf(restoredEditor)));
     markWinterAccountLoaded(store, userId);
     dirtyRef.current = false;
     areaCoalesceRef.current = null;
@@ -305,7 +341,13 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const nextDoc = updater(currentDoc);
     if (nextDoc === currentDoc) return nextDoc;
     const update = buildForecastUpdate(nextDoc, forecastRef.current, currentDoc);
+    const nextLabels = timeLabelsOf(nextDoc);
+    const labelsChanged = !isEqual(timeLabelsOf(currentDoc), nextLabels);
+    const pastBefore = store.getState().winter.past;
     dispatchForecastUpdate(dispatch, update);
+    if (labelsChanged) dispatchTimeLabelUpdate(dispatch, store, pastBefore, nextLabels);
+    // A recorded step ends any area run, so a later area edit starts its own undo step.
+    areaCoalesceRef.current = null;
     const nextOverrides = syncOverridesForDoc(
       activeCategoriesRef.current,
       thresholdsRef.current,
@@ -323,7 +365,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     setThresholds(nextOverrides.thresholds);
     dirtyRef.current = true;
     return projected;
-  }, [dispatch]);
+  }, [dispatch, store]);
 
   // skipcq: JS-D1001
   const commitAreas = useCallback((updater: (areas: WinterArea[]) => WinterArea[], coalesceKey?: string): boolean => {
@@ -360,6 +402,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     thresholdsRef.current = nextOverrides.thresholds;
     docRef.current = projectWinterDoc(nextEditor, nextForecast, nextOverrides.activeCategories, nextOverrides.thresholds);
     dispatch(replaceWinterForecast(nextForecast));
+    dispatch(setWinterTimeLabels(timeLabelsOf(nextEditor)));
     setEditor(nextEditor);
     setActiveCategories(nextOverrides.activeCategories);
     setThresholds(nextOverrides.thresholds);
@@ -381,6 +424,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     thresholdsRef.current = nextOverrides.thresholds;
     docRef.current = projectWinterDoc(nextEditor, stored, nextOverrides.activeCategories, nextOverrides.thresholds);
     dispatch(replaceWinterForecast(stored));
+    dispatch(setWinterTimeLabels(timeLabelsOf(nextEditor)));
     setEditor(nextEditor);
     setActiveCategories(nextOverrides.activeCategories);
     setThresholds(nextOverrides.thresholds);
@@ -397,6 +441,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     if (!canUndo) return;
     const unitBefore = store.getState().winter.forecast.amountUnit;
     dispatch(undoWinterEdit());
+    syncEditorTimeLabels(store, setEditor);
     relabelThresholdsAfterUnitStep(store, unitBefore, thresholdsRef.current, setThresholds);
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
@@ -407,6 +452,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     if (!canRedo) return;
     const unitBefore = store.getState().winter.forecast.amountUnit;
     dispatch(redoWinterEdit());
+    syncEditorTimeLabels(store, setEditor);
     relabelThresholdsAfterUnitStep(store, unitBefore, thresholdsRef.current, setThresholds);
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
