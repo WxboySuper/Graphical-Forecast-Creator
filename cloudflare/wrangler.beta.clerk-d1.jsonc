@@ -59,6 +59,7 @@
     { "name": "DESKTOP_SIGN_IN_TICKET_RATE_LIMIT", "namespace_id": "2110", "simple": { "limit": 10, "period": 60 } }
   ],
   "vars": {
+    "PREMIUM_TRIAL_ENABLED": "true",
     "PUBLIC_ORIGIN": "https://beta.gfcweather.com",
     "TSTM_GENERATION_ENABLED": "true",
     "CUSTOM_PRODUCTS_HOSTED_ENABLED": "true",
