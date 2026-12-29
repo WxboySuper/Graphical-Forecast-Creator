@@ -1,0 +1,21 @@
+cloudflare/maintenance/worker.mjs
+  s_6a063d2a467b33::t_f734021b7eba9b 10,13
+cloudflare/maintenance/worker.test.mjs
+  s_6a063d2a467b33::t_8de09421ff1b6e 14-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e17af10a2369999d87ab6b1a3855377cac241a45",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
