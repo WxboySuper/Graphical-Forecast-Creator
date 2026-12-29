@@ -7,10 +7,10 @@ export default {
     const headers = new Headers({ "Retry-After": "300", "Cache-Control": "no-store" });
     if (wantsJson(url.pathname)) {
       headers.set("Content-Type", "application/json; charset=utf-8");
-      return new Response(JSON.stringify({ error: "scheduled_maintenance", message: "GFC is temporarily unavailable during scheduled maintenance." }), { status: 503, headers });
+      return new Response(JSON.stringify({ error: "scheduled_maintenance", message: "GFC is down for the 3.0 upgrade. Updates: https://status.gfcweather.com" }), { status: 503, headers });
     }
     headers.set("Content-Type", "text/html; charset=utf-8");
-    return new Response("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>GFC maintenance</title><h1>GFC is temporarily unavailable</h1><p>We are completing scheduled maintenance. Please try again in a few minutes.</p></html>", { status: 503, headers });
+    return new Response("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>GFC is down for the 3.0 upgrade</title><body style=\"font-family:system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.25rem;line-height:1.5\"><h1>GFC is down while we move to version 3.0</h1><p><strong><a href=\"https://status.gfcweather.com\">Follow updates at status.gfcweather.com</a></strong></p><p>The app and website are offline while we upgrade. Forecasts saved on your device and in the cloud are safe, and there is nothing you need to do.</p><p>When we are back, sign in again using the same email as before. Updates are also posted in the GFC Discord.</p></body></html>", { status: 503, headers });
   }
 };
 

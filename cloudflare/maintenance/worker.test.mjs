@@ -11,7 +11,9 @@ describe("maintenance worker", () => {
     assert.equal(response.headers.get("Retry-After"), "300");
     assert.equal(response.headers.get("Cache-Control"), "no-store");
     assert.match(response.headers.get("Content-Type"), /text\/html/);
-    assert.match(await response.text(), /scheduled maintenance/);
+    const page = await response.text();
+    assert.match(page, /version 3\.0/);
+    assert.match(page, /href="https:\/\/status\.gfcweather\.com"/);
   });
   it("returns JSON for API and version paths", async () => {
     for (const path of ["/api", "/api/data", "/version.json"]) {
