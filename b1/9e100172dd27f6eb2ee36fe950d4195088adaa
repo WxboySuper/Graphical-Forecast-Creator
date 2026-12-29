@@ -1,0 +1,25 @@
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_1dd59cc88d6561::t_8530f9715c7fd9 7-9,15-16,24,74,80
+docs/agents/release-ops.md
+  s_1dd59cc88d6561::t_aad2aa586f7e8c 97,123
+scripts/prepare-production-clerk-d1-config.test.mjs
+  s_1dd59cc88d6561::t_f5f7d90cb2269b 47,50-51
+scripts/resolve-production-auth-backend.test.mjs
+  s_1dd59cc88d6561::t_a714bdac02150f 103,108,112,121-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b19e100172dd27f6eb2ee36fe950d4195088adaa",
+  "prompts": {},
+  "sessions": {
+    "s_1dd59cc88d6561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb4b525e-39b6-4d89-b8d9-b226664fed13",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
