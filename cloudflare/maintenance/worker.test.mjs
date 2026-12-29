@@ -20,7 +20,9 @@ describe("maintenance worker", () => {
       const response = await call(path);
       assert.equal(response.status, 503);
       assert.match(response.headers.get("Content-Type"), /application\/json/);
-      assert.equal((await response.json()).error, "scheduled_maintenance");
+      const body = await response.json();
+      assert.equal(body.error, "scheduled_maintenance");
+      assert.match(body.message, /3\.0 upgrade\. Updates: https:\/\/status\.gfcweather\.com/);
       assert.equal(response.headers.get("Cache-Control"), "no-store");
     }
   });
