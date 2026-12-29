@@ -488,3 +488,7 @@ jobs:
       version: ${{ needs.release.outputs.version }}
     secrets:
       BETA_CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+      VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+      MSIX_IDENTITY_NAME: ${{ secrets.MSIX_IDENTITY_NAME }}
+      MSIX_PUBLISHER: ${{ secrets.MSIX_PUBLISHER }}
+      MSIX_PUBLISHER_DISPLAY_NAME: ${{ secrets.MSIX_PUBLISHER_DISPLAY_NAME }}

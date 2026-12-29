@@ -24,6 +24,7 @@ import { useFirestoreSleepRecovery } from './hooks/useFirestoreSleepRecovery';
 import { setupCycleHistoryListener, useCycleHistoryPersistence } from './utils/cycleHistoryPersistence';
 import { WorkflowAwarenessProvider } from './hooks/useWorkflowAwarenessSync';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
+import { PremiumTrialReminder } from './billing/PremiumTrialReminder';
 import { EntitlementProvider } from './billing/EntitlementProvider';
 import { RouteFallback } from './components/ui/RouteFallback';
 
@@ -35,7 +36,7 @@ import { TelemetryRouteTracker } from './components/TelemetryRouteTracker';
 import { TelemetryConsentPrompt } from './components/Telemetry/TelemetryDialogs';
 import ToSModal, { hasAcceptedToS } from './components/ToS/ToSModal';
 import PrivacyPolicyModal, { hasAcceptedPrivacyPolicy } from './components/PrivacyPolicy/PrivacyPolicyModal';
-import { pingDailyActive, pingVisit } from './lib/telemetry';
+import { pingDailyActive, pingVisit, recordDesktopLaunch } from './lib/telemetry';
 import { buildFeatureGatedRoutes } from './routing/buildFeatureGatedRoutes';
 import { lazyWithReload } from './routing/lazyWithReload';
 import { ExternalRedirect } from './routing/ExternalRedirect';
@@ -49,7 +50,7 @@ import {
   type ForecastWorkspaceId,
 } from './routing/forecastWorkspaceRoutes';
 import { UnavailableForecastWorkspacePage } from './pages/UnavailableForecastWorkspacePage';
-import { isDesktopApp } from './desktop/desktopBridge';
+import { HomeRoute } from './desktop/HomeRoute';
 import { DesktopDragStrip } from './desktop/DesktopDragStrip';
 
 // Heavy feature routes are lazy-loaded so the application shell stays small and
@@ -170,14 +171,11 @@ const AppProviders: React.FC<React.PropsWithChildren> = ({ children }) => (
   <Provider store={store}>
     <AuthProvider>
       <EntitlementProvider>
-        <WorkflowAwarenessProvider>{children}</WorkflowAwarenessProvider>
+        <WorkflowAwarenessProvider><PremiumTrialReminder />{children}</WorkflowAwarenessProvider>
       </EntitlementProvider>
     </AuthProvider>
   </Provider>
 );
-
-/** The desktop app opens straight into the forecast workspace. The browser keeps the home page. */
-const HomeRoute: React.FC = () => (isDesktopApp() ? <Navigate to={getDefaultForecastWorkspacePath()} replace /> : <HomePage />);
 
 /** Renders the full application route tree. */
 const AppRoutes: React.FC = () => {
@@ -192,7 +190,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<AppLayout />}>
         {/* Pricing and release notes now live on the marketing site. */}
         <Route path="updates" element={<ExternalRedirect to={MARKETING_UPDATES_URL} label="what's new" />} />
-        <Route index element={<HomeRoute />} />
+        <Route index element={<HomeRoute home={<HomePage />} workspacePath={getDefaultForecastWorkspacePath()} />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="pricing" element={<ExternalRedirect to={MARKETING_PRICING_URL} label="pricing" />} />
         <Route path="admin" element={<Suspense fallback={<RouteFallback />}><AdminPage /></Suspense>} />
@@ -289,9 +287,12 @@ const AppContent: React.FC = () => (
   </BrowserRouter>
 );
 
-/** Starts the consent-free visit counter before the agreement gate. */
+/** Starts the consent-free visit counter before the agreement gate, and counts a desktop launch once per window. */
 const VisitPing: React.FC = () => {
-  useEffect(() => pingVisit(), []);
+  useEffect(() => {
+    pingVisit();
+    recordDesktopLaunch();
+  }, []);
   return null;
 };
 

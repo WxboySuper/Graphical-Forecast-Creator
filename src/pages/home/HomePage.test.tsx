@@ -99,6 +99,54 @@ describe('HomePage', () => {
     expect(handlers.handleNavigateAccount).toHaveBeenCalled();
   });
 
+  test.each(['signed_out', 'signed_in'])(
+    'shows the AI development disclosure on the default home page (%s)',
+    (variant) => {
+      mockUseHomePageLogic.mockReturnValue({
+        variant,
+        stats: baseStats,
+        formattedDate: 'Friday, March 27, 2026',
+        fileInputRef: { current: null },
+        showHistoryModal: false,
+        confirmNewCycle: false,
+        savedCycles: [],
+        forecastCycle: baseForecastCycle,
+        workflowMetadata: undefined,
+        hasActiveWorkflow: false,
+        isSaved: false,
+        handleStartWorkflow: jest.fn(),
+        handleCreateWorkflowUpdate: jest.fn(),
+        handleNavigateForecast: jest.fn(),
+        handleNavigateDiscussion: jest.fn(),
+        handleNavigateAccount: jest.fn(),
+        handleOpenHistoryModal: jest.fn(),
+        handleLoadRecentCycleClick: jest.fn(),
+        handleConfirmNewCycle: jest.fn(),
+        handleCancelNewCycle: jest.fn(),
+        handleFileSelect: jest.fn(),
+        openFilePicker: jest.fn(),
+        handleNewCycle: jest.fn(),
+        handleSave: jest.fn(),
+      });
+
+      render(
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      );
+
+      expect(screen.getByText(/AI Development Disclosure/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'GitHub Issues' })).toHaveAttribute(
+        'href',
+        'https://github.com/WxboySuper/Graphical-Forecast-Creator/issues'
+      );
+      expect(screen.getByRole('link', { name: 'GFC Support Discord' })).toHaveAttribute(
+        'href',
+        'https://discord.gg/SGk37rg8sz'
+      );
+    }
+  );
+
   test('renders the signed-in concept workspace and wires core actions', () => {
     const quickStart = jest.fn();
     const loadRecent = jest.fn();

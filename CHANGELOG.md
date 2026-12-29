@@ -9,15 +9,22 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
-- **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer.
+- **Premium free trial (off until v3 release):** Signed-in accounts will be able to try Premium free for one month, with no card required to start. It stays switched off until it is enabled for the v3 release.
+- **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
+- **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer. /downloads opens the download page too.
 - **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
-- **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from the gfcweather.com homepage. The links update from GitHub releases automatically.
+- **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from gfcweather.com/download. The page also has install steps for each system, how to update and uninstall, and a short FAQ. The links update from GitHub releases automatically.
+- **Desktop usage stats:** The optional Help improve GFC statistics now say whether an event came from the desktop app (Windows, Linux, or macOS) or the web, and count each desktop app launch. Errors reported from the desktop app carry the same platform tag.
 
 - **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
+- **Home in the desktop app:** Choosing Home now opens the home page. The app still starts in the forecast workspace.
 - **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
+- **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
+
 - **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
+- **Account forecast activity:** The signed-in Account page shows a six-month activity grid with one square per day, darker for more forecasts that day. It counts the forecasts you still have saved on this device, plus your cloud saves for Premium accounts, and a forecast saved both ways counts once.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
 - **Saved cycle dates:** History and Copy from Previous show the forecast's own date instead of the day before.
@@ -30,6 +37,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Winter layout choice:** Switch between sidebar and bottom-tab layouts, keep the choice on this device, and send an optional one-time preference through the existing feedback service.
 - **Winter bottom-tab layout:** Added the full-width map workspace with Map, Discussion, and Timeline surfaces plus a bottom control dock for drawing, windows, layers, categories, and areas. On local and beta, open `/forecast/winter?winterLayout=bottom` to preview it; the sidebar stays the default.
 - **Winter drawing and layers:** Winter now has a layer editor for renaming, deleting, and setting probabilistic probability values, an inches/centimeters amount-unit setting that updates category ranges and legend exports, open-ended category lower bounds, and a probability percent field on areas drawn on probabilistic layers. Both layouts share the same controls.
+- **Winter time windows and timeline edits:** Edit or delete a time window or a timeline entry in both Winter layouts. Deleting a window with areas first says how many areas will go. Window and timeline edits now join Ctrl/Cmd+Z undo.
 - **Winter undo shortcuts:** Ctrl/Cmd+Z undoes and Ctrl+Y or Ctrl/Cmd+Shift+Z redoes Winter drawing edits, as in Severe. The shortcuts leave text fields and the discussion editor alone.
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 - **Year in Forecasting preview:** A new recap page shows a signed-in user's forecast year in a cream-and-ink SHIFT theme, with yearly totals, monthly activity, where focus moved, hazard mix, graded highlights, forecaster type, and share cards. Signed-out visitors see a sign-in prompt instead of the recap. The preview stays behind its local development flag while account history is wired in.
@@ -53,9 +61,36 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
 - **Send feedback:** Send feedback is now available in the production app as well as the beta site.
 - **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
+- **Usage digest splits live and beta:** The daily usage digest headlines live visitors, active users, features and pages, and adds a short beta section, so beta traffic no longer inflates the live numbers. Days before this change still mix both.
 
+- **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Map dragging and scroll zoom:** Every map can be dragged with a mouse or finger and zoomed with the scroll wheel again, without first giving the map keyboard focus.
+- **Winter undo keeps typed times:** Undo and redo of a window or timeline time now restore the exact text you typed, not the normalized time. A change that only rewords a time (same time, new text) now counts as one undo step.
+
+- Winter window start and end fields in the desktop sidebar now have enough width to show full date and time values.
+
+- **Account plan while loading:** The billing card on the Account page shows a "Loading plan" placeholder while your Premium status loads, instead of a Free plan badge, $0, and Upgrade buttons. Premium accounts no longer look like they lost Premium during that moment.
+- **Verification report date for Day 2 and Day 3:** Forecast Grade now sets a Day 2 or Day 3 outlook's report date to the day it forecasts, one or two days after the cycle date. It used to default to the Day 1 date, so those outlooks were graded against the wrong day's reports.
+- **Custom outlook auto-trim:** Drawn and edited custom layer polygons now use the enabled automatic land-mask trim.
+- **Custom outlook trim preview:** Preview now shows the land-mask trim for custom layer polygons.
+- **Border and coastal trim on custom layers:** Trim now removes or shortens custom outlook layer polygons outside the land mask, like the standard outlooks. Undo and redo restore them. A day with only custom polygons no longer says there is nothing to trim.
+- **Winter map panning:** The Winter map pans and zooms past the Great Lakes area like the Severe map, and the box tool works wherever the map is. The map opens on the continental US, or on your areas when the forecast already has some.
+- **Polygon dragging after a tier switch:** Polygons and vertices from another outlook tier or custom category can be dragged again after you switch tiers or categories, instead of the map panning when you grab them.
+- **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and deleting a cloud save does not lower the totals once the account has seen it.
+- **AI development disclosure on home:** The AI Development Disclosure is back on the default home page. It sits as a quiet line at the bottom, under the contact line, for signed-out and signed-in visitors. Its problem-reporting line offers the feedback form first, then the GFC Support Discord and GitHub Issues.
+- **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
+- **Cloud Library Load button:** The Load button on each cloud card now shows white text on its blue in light mode instead of dark text that was hard to read. Its hover state and the Account page's "Open Cloud Library" button also keep white text readable in both themes.
+
+- **Winter sidebar notices:** The sidebar layout's Winter notices now point to the Time windows and Layers sections of its Forecast tab, instead of tabs that only the bottom layout has.
+- **Winter on phones:** On phones, the "Which Winter layout do you prefer?" question now floats above the bottom panels, so it no longer hides the map drawing tools or the Save, Export and layer controls.
+- **Grade report date:** Forecast Grade now uses the package's cycle date as the report date. A package made in the evening no longer defaults to the next day, which had blocked grading.
+- **No second subscription:** If your Premium subscription is still open (including past due or paused), starting a new upgrade now says you already have a subscription and points you to Manage Subscription, instead of opening a second checkout. Accounts whose subscription has ended can still subscribe.
+- **Desktop error reports:** The desktop beta now sends error reports to Sentry, the same way the website does.
+- **Desktop update channel:** Beta desktop builds stay on the Beta update channel. The Update channel choice is hidden in the ··· menu on beta builds, so a beta build can no longer move down to the old 2.x app.
+- **Save to Cloud for Premium:** If you clicked Save to Cloud before your Premium plan finished loading, the save dialog no longer keeps saying you need to subscribe once your plan is active.
+- The account page "Cloud saves" total now counts the saves you actually have instead of showing 0.
 - **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
 - **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.
 - **Desktop map exports:** The export notice now says the download started instead of claiming it was saved before the Save As dialog finishes.
@@ -63,8 +98,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Saved cloud cycles:** Opening a saved cloud cycle without making edits no longer triggers an automatic re-save, so its updated date stays unchanged.
 - **Mesoscale status page:** Late mesoscale model data now shows as degraded on the status page instead of as downtime.
 - **Desktop Google sign-in:** The desktop app no longer loads Google One Tap on account screens, preventing a Google sign-in error during desktop sign-in.
+- **Desktop permissions:** The desktop app now refuses browser permission requests it does not use, such as location, notifications, camera and microphone. Clipboard writes and fullscreen are still allowed on the app's own pages.
 - **Desktop app window:** The beta desktop app no longer has a plain title bar or menu bar. The navigation bar is the title bar, extra items moved to its ··· menu, sign-in is a compact panel, the window remembers its size and place, and Ctrl+O or dropping a forecast file opens import.
 - **Desktop first launch:** The window buttons on the terms and privacy screens are now dark, not a white box.
+- **Desktop blank window:** If the desktop app's page stops or fails to load, a dialog now offers Reload or Quit instead of leaving an empty window.
 - **Beta account loading:** If your account never finishes loading, the page now says so and offers Try again. Desktop adds Reset sign-in (in the ··· menu), which keeps your forecasts, and records sign-in errors in its log.
 - **Alert banner on phones:** A site alert banner no longer pushes the forecast toolbar off short phone screens.
 - **Desktop beta sign-in:** The app no longer gets stuck loading after signing in. A rejected sign-in now stops retrying and offers Sign in again.
@@ -166,6 +203,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Cloud Library free access labels:** Signed-in free accounts see Mode "Read-only" (matching the expired-Premium state) instead of "Locked", and the note now says cloud saves need Premium.
 - **Discussion Valid To before Valid From:** The Discussion editor now shows a message under Valid To when it is not after Valid From, and Save and autosave are blocked until the range is corrected.
 - **First-visit forecast dates:** Severe forecasts created on a first visit now store the real date and time in each day's issue, valid, created and last-modified fields instead of 2026-01-01, and drawing a polygon updates the day's last-modified time.
+- **Migrated cloud cycle limit:** Cloud cycles moved over from the old account count toward the per-workspace limit for new saves. An account above the limit keeps and can still rename, edit and delete every cycle, but cannot save a new one in that workspace until it is below the limit.
 
 #### Dependencies
 

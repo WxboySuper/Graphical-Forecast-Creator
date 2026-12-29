@@ -560,3 +560,20 @@ describe('useCloudCycles legacy delete', () => {
     expect(result.current.cycles.map((cycle) => cycle.id)).toEqual([]);
   });
 });
+
+describe('useCloudCycles list recovery', () => {
+  test('a later good list clears the list error', () => {
+    mockUseAuth.mockReturnValue({ user: { uid: 'u1' } } as ReturnType<typeof useAuth>);
+    mockUseEntitlement.mockReturnValue({ premiumActive: true } as ReturnType<typeof useEntitlement>);
+    mockReadLocalTestAccount.mockReturnValue(null);
+    mockSubscribe.mockReturnValue(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useCloudCycles());
+    const { onUpdate, onError } = mockSubscribe.mock.calls[mockSubscribe.mock.calls.length - 1][0];
+
+    act(() => onError(new Error('offline')));
+    expect(result.current.error).toBe('offline');
+    act(() => onUpdate([]));
+    expect(result.current.error).toBeNull();
+  });
+});

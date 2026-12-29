@@ -17,6 +17,14 @@ on:
     secrets:
       BETA_CLERK_PUBLISHABLE_KEY:
         required: true
+      VITE_SENTRY_DSN:
+        required: false
+      MSIX_IDENTITY_NAME:
+        required: false
+      MSIX_PUBLISHER:
+        required: false
+      MSIX_PUBLISHER_DISPLAY_NAME:
+        required: false
   workflow_dispatch:
     inputs:
       channel:
@@ -191,6 +199,8 @@ jobs:
           # These are the same public client settings the hosted app ships with. The installed app
           # serves this build under the hosted origin, so sign-in works the way it does on the site.
           VITE_BUILD_TARGET: ${{ steps.target.outputs.build_target }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: ${{ steps.target.outputs.build_target }}
           VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
           VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -248,6 +258,30 @@ jobs:
             -c.extraMetadata.version="$VERSION" \
             -c.publish.url="https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-channel-${CHANNEL}"
 
+      # The Microsoft Store package. It runs after the installer, and a failure here never blocks the beta.
+      - name: Build the Store package
+        if: matrix.name != 'macos' && needs.validate.outputs.channel == 'beta' && matrix.name == 'windows' && needs.validate.outputs.release_tag != ''
+        continue-on-error: true
+        working-directory: shell/desktop
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          GFC_APPX_VERSION: ${{ inputs.version }}
+          IDENTITY_NAME: ${{ secrets.MSIX_IDENTITY_NAME }}
+          PUBLISHER: ${{ secrets.MSIX_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ secrets.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          if [ -z "$IDENTITY_NAME" ] || [ -z "$PUBLISHER" ] || [ -z "$PUBLISHER_DISPLAY_NAME" ]; then
+            echo "::warning::The MSIX identity secrets are not set, so no Store package was built."
+            exit 0
+          fi
+          pnpm run dist:appx \
+            -c.extraMetadata.version="$VERSION" \
+            -c.publish.url="https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-channel-beta" \
+            -c.appx.identityName="$IDENTITY_NAME" \
+            -c.appx.publisher="$PUBLISHER" \
+            -c.appx.publisherDisplayName="$PUBLISHER_DISPLAY_NAME"
+
       - name: Upload installer artifacts
         if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -258,6 +292,7 @@ jobs:
             shell/desktop/dist/*.exe
             shell/desktop/dist/*.AppImage
             shell/desktop/dist/*.dmg
+            shell/desktop/dist/*.appx
             shell/desktop/dist/*.blockmap
             shell/desktop/dist/latest*.yml
 
@@ -298,6 +333,8 @@ jobs:
           if [ -n "$RELEASE_TAG" ]; then
             # The beta release already has its own notes; only the installers are added to it.
             gh release upload "$RELEASE_TAG" artifacts/* --clobber
+            # The Store package stays on the versioned release; the update feed does not serve it.
+            rm -f artifacts/*.appx
           elif gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists. Desktop versions are never overwritten; refreshing the channel feed only."
           else

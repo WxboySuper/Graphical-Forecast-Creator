@@ -18,8 +18,15 @@ import type {
 
 export const WINTER_EXPORT_FORMAT = 'gfc-winter-forecast';
 
-/** Geographic frame the map opens on: upper Midwest / Great Lakes. */
-export const WINTER_DOMAIN = { west: -103, south: 37, east: -84, north: 48 } as const;
+/**
+ * Geographic frame of the export and compare canvas, and of the sample storm's
+ * canvas points. Exports and the compare view widen it to include every visible area.
+ */
+export const WINTER_CANVAS_FRAME = { west: -103, south: 37, east: -84, north: 48 } as const;
+/** Continental US: the map opens here when the forecast has no areas yet. */
+export const WINTER_OPENING_VIEW = { west: -125, south: 24, east: -66, north: 50 } as const;
+/** Margin, in degrees, added around existing areas when the map opens on them. */
+const OPENING_AREA_MARGIN_DEG = 1;
 export const CANVAS_WIDTH = 1000;
 export const CANVAS_HEIGHT = 600;
 
@@ -54,21 +61,21 @@ export interface CanvasBounds {
 }
 
 // skipcq: JS-D1001
-export const canvasToLonLat = ([x, y]: readonly [number, number], bounds: CanvasBounds = WINTER_DOMAIN): [number, number] => [
+export const canvasToLonLat = ([x, y]: readonly [number, number], bounds: CanvasBounds = WINTER_CANVAS_FRAME): [number, number] => [
   bounds.west + (x / CANVAS_WIDTH) * (bounds.east - bounds.west),
   bounds.north - (y / CANVAS_HEIGHT) * (bounds.north - bounds.south),
 ];
 
 /** Maps a longitude/latitude position into the export canvas for the given bounds. */
 // skipcq: JS-D1001
-export const lonLatToCanvas = ([lon, lat]: readonly [number, number], bounds: CanvasBounds = WINTER_DOMAIN): [number, number] => [
+export const lonLatToCanvas = ([lon, lat]: readonly [number, number], bounds: CanvasBounds = WINTER_CANVAS_FRAME): [number, number] => [
   ((lon - bounds.west) / (bounds.east - bounds.west)) * CANVAS_WIDTH,
   ((bounds.north - lat) / (bounds.north - bounds.south)) * CANVAS_HEIGHT,
 ];
 
 /** Converts a drawn ring into a valid geographic polygon, or null when it has fewer than three distinct points. */
 // skipcq: JS-D1001
-export const polygonFromCanvas = (points: ReadonlyArray<readonly [number, number]>, bounds: CanvasBounds = WINTER_DOMAIN): Polygon | null => {
+export const polygonFromCanvas = (points: ReadonlyArray<readonly [number, number]>, bounds: CanvasBounds = WINTER_CANVAS_FRAME): Polygon | null => {
   const distinct = new Set(points.map((point) => `${point[0]},${point[1]}`));
   if (points.length < 3 || distinct.size < 3) return null;
   const ring = points.map((point) => canvasToLonLat(point, bounds));
@@ -87,13 +94,49 @@ const canvasRingsForArea = (area: WinterArea, bounds: CanvasBounds): Array<Array
   area.geometry.coordinates.map((ring) => canvasPointsForRing(ring, bounds));
 
 // skipcq: JS-D1001
-export const canvasPointsForArea = (area: WinterArea, bounds: CanvasBounds = WINTER_DOMAIN): Array<[number, number]> =>
+export const canvasPointsForArea = (area: WinterArea, bounds: CanvasBounds = WINTER_CANVAS_FRAME): Array<[number, number]> =>
   canvasPointsForRing(area.geometry.coordinates?.[0] ?? [], bounds);
 
-/** Computes the export bounds as the opening domain expanded to include every visible area in the window. */
+/** Areas that count toward the opening frame: the active window (plus unwindowed areas) on visible layers. */
+const openingAreas = (doc: WinterForecastDoc, windowId: string | null): WinterArea[] => {
+  const visibleLayerIds = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id));
+  return doc.areas.filter((area) =>
+    (area.windowId === null || area.windowId === windowId) && visibleLayerIds.has(area.layerId));
+};
+
+/** True when the active window has at least one visible area to frame the map on. */
+export const hasWinterOpeningAreas = (doc: WinterForecastDoc, windowId: string | null): boolean =>
+  openingAreas(doc, windowId).length > 0;
+
+/**
+ * Opening frame for the Winter map: the continental US, or the extent of the active
+ * window's visible areas plus a margin when there are any. The map is not limited to it.
+ */
+export const getWinterOpeningBounds = (doc: WinterForecastDoc, windowId: string | null): CanvasBounds => {
+  const extent = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity };
+  for (const area of openingAreas(doc, windowId)) {
+    for (const ring of area.geometry.coordinates ?? []) {
+      for (const position of ring) {
+        extent.west = Math.min(extent.west, position[0]);
+        extent.east = Math.max(extent.east, position[0]);
+        extent.south = Math.min(extent.south, position[1]);
+        extent.north = Math.max(extent.north, position[1]);
+      }
+    }
+  }
+  if (!Number.isFinite(extent.west)) return { ...WINTER_OPENING_VIEW };
+  return {
+    west: clamp(extent.west - OPENING_AREA_MARGIN_DEG, -180, 180),
+    south: clamp(extent.south - OPENING_AREA_MARGIN_DEG, -85, 85),
+    east: clamp(extent.east + OPENING_AREA_MARGIN_DEG, -180, 180),
+    north: clamp(extent.north + OPENING_AREA_MARGIN_DEG, -85, 85),
+  };
+};
+
+/** Computes the export bounds as the canvas frame expanded to include every visible area in the window. */
 // @codescene(disable:"Bumpy Road Ahead")
 export const getCanvasBounds = (doc: WinterForecastDoc, windowId: string | null): CanvasBounds => {
-  const bounds: CanvasBounds = { ...WINTER_DOMAIN };
+  const bounds: CanvasBounds = { ...WINTER_CANVAS_FRAME };
   const visibleLayerIds = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id));
   for (const area of doc.areas) {
     if (area.windowId !== null && area.windowId !== windowId) continue;

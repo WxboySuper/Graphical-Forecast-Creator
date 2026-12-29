@@ -2,7 +2,7 @@
 
 const { app, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
-const { feedUrlForChannel } = require('./shared.cjs');
+const { channelForBuild, feedUrlForChannel } = require('./shared.cjs');
 const { updateErrorMessage } = require('./update-errors.cjs');
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
@@ -16,8 +16,9 @@ let getWindow = () => null;
 
 /** Points the updater at the channel's feed. Every channel publishes a plain latest.yml. */
 const configure = (channel) => {
-  currentChannel = channel;
-  autoUpdater.setFeedURL({ provider: 'generic', url: feedUrlForChannel(channel) });
+  // A prerelease build never reads the stable feed, whatever channel the caller asks for.
+  currentChannel = channelForBuild(app.getVersion(), channel);
+  autoUpdater.setFeedURL({ provider: 'generic', url: feedUrlForChannel(currentChannel) });
   // Without this a beta version number makes electron-updater look for beta.yml.
   autoUpdater.channel = 'latest';
   autoUpdater.autoDownload = true;
@@ -36,9 +37,7 @@ const checkForUpdates = async ({ manual = false, allowDowngrade = false } = {}) 
     return;
   }
   manualCheck = manual;
-  // A beta install that chose stable keeps allowing the downgrade until it lands on a stable build.
-  const onBetaBuild = app.getVersion().includes('-');
-  autoUpdater.allowDowngrade = allowDowngrade || (currentChannel === 'stable' && onBetaBuild);
+  autoUpdater.allowDowngrade = allowDowngrade;
   try {
     await autoUpdater.checkForUpdates();
   } catch (error) {

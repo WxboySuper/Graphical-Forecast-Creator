@@ -1891,6 +1891,12 @@ button.winter-timeline__link:hover {
 }
 
 /* Narrow screens: rail becomes a bottom sheet under the map, like Mesoscale. */
+@media (min-width: 901px) {
+  .winter-rail .winter-form .winter-field-row--window {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   .winter-workspace {
     flex-direction: column;
@@ -1981,6 +1987,10 @@ button.winter-timeline__link:hover {
     border-right: 1px solid var(--border-color);
   }
 
+  .winter-rail .winter-form .winter-field-row--window {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .winter-legend__panel {
     max-height: 50vh;
   }
@@ -2008,5 +2018,27 @@ body:has(.winter-bottom) .gfc-feedback-fab {
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .winter-workspace .gfc-toolbar-feedback {
     display: none;
+  }
+}
+
+/* Layout feedback prompt: top-right on desktop. On phones the map toolbar sits top-left and the
+   bottom panel fills the lower part of the screen, so the prompt floats on the map between them. */
+.winter-layout-feedback {
+  width: min(20rem, calc(100vw - 1.5rem));
+}
+
+@media (max-width: 640px) {
+  .winter-layout-feedback {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    /* The sidebar rail is at most 46% of the screen tall, so this clears its footer. */
+    bottom: calc(46% + 12px);
+  }
+
+  /* The bottom dock is at most 38vh tall. */
+  body:has(.winter-bottom) .winter-layout-feedback {
+    bottom: calc(38vh + 12px);
   }
 }

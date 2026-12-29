@@ -28,9 +28,9 @@ async function prepare(route) {
   await page.evaluate(() => {
     const version = document.querySelector('.app-navbar__version');
     if (version) version.textContent = 'v2';
-    document.querySelectorAll('[data-testid*="beta"], [data-testid*="feedback"], [data-testid="auto-tstm-disabled-banner"], [data-testid="categorical-error-banner"], [role="alert"]').forEach((element) => element.remove());
+    document.querySelectorAll('[data-testid*="beta"], [data-testid*="feedback"], [data-testid="categorical-error-banner"], [role="alert"]').forEach((element) => element.remove());
     document.querySelectorAll('.beta-banner, .feedback-button, [data-sonner-toaster]').forEach((element) => element.remove());
-    const bannerPrefixes = ['Auto-TSTM disabled:', 'CATEGORICAL GENERATION PAUSED'];
+    const bannerPrefixes = ['CATEGORICAL GENERATION PAUSED'];
     const isBannerText = (text) => bannerPrefixes.some((prefix) => text.startsWith(prefix));
     for (const element of document.querySelectorAll('body *')) {
       const text = element.textContent?.trim() ?? '';
@@ -77,14 +77,14 @@ async function seedTornadoOutlook() {
   await page.evaluate(() => {
     const versionLabel = document.querySelector('.app-navbar__version');
     if (versionLabel) versionLabel.textContent = 'v2';
-    document.querySelectorAll('[data-testid="auto-tstm-disabled-banner"], [data-testid="categorical-error-banner"], [role="alert"]').forEach((element) => element.remove());
+    document.querySelectorAll('[data-testid="categorical-error-banner"], [role="alert"]').forEach((element) => element.remove());
   });
   await page.waitForTimeout(9000);
 }
 
 async function capture(name) {
   await page.evaluate(() => {
-    document.querySelectorAll('[role="alert"], [role="status"], [data-sonner-toast], [data-testid="auto-tstm-disabled-banner"], [data-testid="categorical-error-banner"], .gfc-categorical-error-banner').forEach((element) => element.remove());
+    document.querySelectorAll('[role="alert"], [role="status"], [data-sonner-toast], [data-testid="categorical-error-banner"], .gfc-categorical-error-banner').forEach((element) => element.remove());
   });
   const file = path.join(output, `${name}.png`);
   await page.screenshot({ path: file, animations: 'disabled' });

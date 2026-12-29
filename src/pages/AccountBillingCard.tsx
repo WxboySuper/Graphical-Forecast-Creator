@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card';
-import { useEntitlement } from '../billing/EntitlementProvider';
+import { useEntitlement, type TrialChoice } from '../billing/EntitlementProvider';
 import {
   getBillingSupportCopy,
   getCancellationCopy,
@@ -110,6 +110,16 @@ const BillingCardMessages: React.FC<{
   </>
 );
 
+/** Placeholder shown until entitlement resolves: no plan claim, price, or checkout. */
+const BillingCardLoading: React.FC = () => (
+  <Card className="account-surface-card">
+    <BillingCardHeader premiumActive={false} planLabel="Loading plan" />
+    <CardContent className="account-section-content">
+      <p className="text-sm text-muted-foreground">Loading your plan and billing status.</p>
+    </CardContent>
+  </Card>
+);
+
 /** Main billing card for subscription state and management. */
 export const AccountBillingCard: React.FC = () => {
   const {
@@ -121,17 +131,24 @@ export const AccountBillingCard: React.FC = () => {
     checkoutEnabled,
     currentPeriodEnd,
     effectiveSource,
+    entitlementStatus,
     error,
     monthlyDisplayPrice,
     openBillingPortal,
     openCheckout,
     planInterval,
     premiumActive,
+    premiumTrialEnabled,
+    trialEnd,
     stripeCustomerId,
   } = useEntitlement();
   const [portalMessage, setPortalMessage] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [submittingPlan, setSubmittingPlan] = useState<CheckoutPlan | null>(null);
+  // Until entitlement resolves, the default free state must not read as a plan claim or offer checkout.
+  if (entitlementStatus === 'loading') {
+    return <BillingCardLoading />;
+  }
   const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
   const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
@@ -139,14 +156,17 @@ export const AccountBillingCard: React.FC = () => {
   const cancellationCopy = effectiveSource === 'beta_override'
     ? null
     : getCancellationCopy(premiumActive, cancelAtPeriodEnd, currentPeriodEnd);
-  const displayBillingStatus = cancellationCopy ? 'canceling' : billingStatus;
+  const hideTrialStatus = !premiumTrialEnabled && trialEnd && ['trialing', 'paused'].includes(billingStatus);
+  const displayBillingStatus = cancellationCopy ? 'canceling' : hideTrialStatus
+    ? (premiumActive ? 'active' : 'inactive') : billingStatus;
 
   /** Opens the Stripe billing portal and surfaces failures in the card. */
-  const handleOpenPortal = async () => {
+  const handleOpenPortal = async (trialCard?: boolean) => {
     setPortalMessage(null);
     setOpeningPortal(true);
     try {
-      await openBillingPortal();
+      if (trialCard) await openBillingPortal(true);
+      else await openBillingPortal();
     } catch (nextError) {
       setPortalMessage(nextError instanceof Error ? nextError.message : 'Unable to open billing management right now.');
     } finally {
@@ -155,11 +175,12 @@ export const AccountBillingCard: React.FC = () => {
   };
 
   /** Starts Stripe checkout for one billing interval and surfaces failures in the card. */
-  const handleCheckout = async (plan: CheckoutPlan) => {
+  const handleCheckout = async (plan: CheckoutPlan, trial?: TrialChoice) => {
     setPortalMessage(null);
     setSubmittingPlan(plan);
     try {
-      await openCheckout(plan);
+      if (trial) await openCheckout(plan, trial);
+      else await openCheckout(plan);
     } catch (nextError) {
       setPortalMessage(nextError instanceof Error ? nextError.message : 'Unable to start checkout right now.');
     } finally {
@@ -191,7 +212,9 @@ export const AccountBillingCard: React.FC = () => {
     <Card className="account-surface-card">
       <BillingCardHeader premiumActive={premiumActive} planLabel={planLabel} />
       <CardContent className="account-section-content">
-        <BillingSummaryGrid billingStatus={displayBillingStatus} currentPlanPrice={currentPlanPrice} />
+        <BillingSummaryGrid billingStatus={displayBillingStatus} currentPlanPrice={
+          premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? 'Free during trial' : currentPlanPrice
+        } />
         <BillingCardMessages
           supportCopy={supportCopy}
           cancellationCopy={cancellationCopy}
@@ -200,6 +223,40 @@ export const AccountBillingCard: React.FC = () => {
         />
         {!premiumActive && !checkoutEnabled ? (
           <p className="text-sm text-muted-foreground">Upgrading is not available on this deployment yet.</p>
+        ) : null}
+        {premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
+          <div>
+            <h3>Try Premium free for one month</h3>
+            {billingStatus === 'active' ? (
+              <>
+                <p>No new card is needed. Start 30 free days on your current subscription. Your plan resumes at its regular price after the trial if a card is on file.</p>
+                <Button disabled={submittingPlan !== null} onClick={() => void handleCheckout(planInterval ?? 'monthly', 'no_card')}>
+                  Start trial on current subscription
+                </Button>
+              </>
+            ) : (
+              <>
+                <p>Get 30 days of Premium free. No card is needed. You only pay after the trial if you add a card. Without a card, Premium pauses and you can still view your saved products.</p>
+                <p>Monthly renewal costs {monthlyDisplayPrice}.</p>
+                <div className="account-button-row">
+                  <Button disabled={submittingPlan !== null} onClick={() => void handleCheckout('monthly', 'no_card')}>Start without a card</Button>
+                  <Button variant="outline" disabled={submittingPlan !== null} onClick={() => void handleCheckout('monthly', 'with_card')}>Start and add a card</Button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
+        {premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? (
+          <div>
+            <p>Your trial ends on {trialEnd.toLocaleDateString()}. Premium pauses at the end if there is no card on file.</p>
+            <Button disabled={openingPortal} onClick={() => void handleOpenPortal(true)}>Manage renewal card</Button>
+          </div>
+        ) : null}
+        {premiumTrialEnabled && trialEnd && billingStatus === 'paused' ? (
+          <div>
+            <p>Your trial ended on {trialEnd.toLocaleDateString()}. Your saved products are still available to view. Adding a card resumes paid Premium.</p>
+            <Button disabled={openingPortal} onClick={() => void handleOpenPortal(true)}>Add a card and resume</Button>
+          </div>
         ) : null}
         <BillingActionRow
           stripeCustomerId={stripeCustomerId}
