@@ -1,0 +1,19 @@
+src/features/yearInForecasting/GenericYearView.test.tsx
+  s_1dd59cc88d6561::t_024c871ea29eec 61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e256edd9c7e281f61892fd1e06e06de8dbdfa9bd",
+  "prompts": {},
+  "sessions": {
+    "s_1dd59cc88d6561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb4b525e-39b6-4d89-b8d9-b226664fed13",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
