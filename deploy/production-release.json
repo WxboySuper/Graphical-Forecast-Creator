@@ -7,13 +7,13 @@
   "banner": {
     "phases": [
       {
-        "id": "gfc-v22-launch-dec-2026",
-        "message": "GFC 2.2 is live",
-        "type": "info",
+        "id": "v3-downtime-notice",
+        "message": "GFC will be offline tomorrow, December 30, for the move to version 3.0. Times and updates are on our status page.",
+        "type": "warning",
         "dismissible": true,
-        "linkUrl": "https://gfcweather.com/updates/",
-        "linkLabel": "See what’s new",
-        "expiresAt": "2026-12-07T05:59:59Z"
+        "linkUrl": "https://status.gfcweather.com",
+        "linkLabel": "status.gfcweather.com",
+        "expiresAt": "2027-01-01T06:00:00Z"
       }
     ]
   }
