@@ -7,6 +7,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
+#### Fixed
+
+- **Year in Forecasting:** The public recap no longer says three forecasts are needed before your own recap opens.
+
 #### Added
 
 - **Desktop Beta:** A desktop app is available as a beta, on the beta channel only. It is not part of the stable v3 release.
