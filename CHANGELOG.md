@@ -65,6 +65,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Production keeps the v2 tools:** Mesoscale and Custom workspaces, derived mesoscale parameters, paint bucket, KMZ export, population estimate and coastline trim stay on in v3, and Mesoscale area styling joins them.
 - **Map dragging and scroll zoom:** Every map can be dragged with a mouse or finger and zoomed with the scroll wheel again, without first giving the map keyboard focus.
 - **Winter undo keeps typed times:** Undo and redo of a window or timeline time now restore the exact text you typed, not the normalized time. A change that only rewords a time (same time, new text) now counts as one undo step.
 
