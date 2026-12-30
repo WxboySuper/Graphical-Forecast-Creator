@@ -15,6 +15,9 @@ function publicDiscussion(cycle: ForecastCycle, day: OutlookDay) {
 function publicDay(cycle: ForecastCycle, item: OutlookDay) {
   const { validDate, issueDate, issuanceTime, lowProbabilityOutlooks, outlookOpacities } = item.metadata;
   const fields = ['tornado', 'wind', 'hail', 'categorical', 'totalSevere', 'day4-8'] as const;
+  const allowedLowProbabilityOutlooks = item.day <= 2
+    ? ['tornado', 'wind', 'hail', 'categorical']
+    : item.day === 3 ? ['totalSevere', 'categorical'] : ['day4-8'];
   const outlooks = Object.fromEntries(fields.filter(type => item.data[type]).map(type => [
     type, Array.from(item.data[type] ?? []).map(([label, features]) => [
       label, features.map(({ geometry, properties }) => ({
@@ -22,7 +25,8 @@ function publicDay(cycle: ForecastCycle, item: OutlookDay) {
       })),
     ]),
   ]));
-  return { day: item.day, validDate, issueDate, issuanceTime, lowProbabilityOutlooks, outlookOpacities,
+  return { day: item.day, validDate, issueDate, issuanceTime,
+    lowProbabilityOutlooks: lowProbabilityOutlooks?.filter(type => allowedLowProbabilityOutlooks.includes(type)) ?? [], outlookOpacities,
     outlooks, discussion: publicDiscussion(cycle, item) };
 }
 
