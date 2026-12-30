@@ -350,6 +350,14 @@ test('only an admin can disable a link, and disabled links look unknown', async 
   assert.equal(await disabled.text(), await unknown.text());
 });
 
+test('admin disable rejects request bodies over the small JSON limit', async () => {
+  const env = await createEnv({ ADMIN_CLERK_ID_ALLOWLIST: USER });
+  const id = 'A'.repeat(22);
+  const body = JSON.stringify({ id, ignored: 'x'.repeat(8 * 1024) });
+  const response = await call(env, '/api/admin/share-links/disable', { method: 'POST', body });
+  assert.equal(response.status, 413);
+});
+
 test('purging expired links also removes their reports and keeps live links', async () => {
   const env = await createEnv();
   const expired = await createId(env);
