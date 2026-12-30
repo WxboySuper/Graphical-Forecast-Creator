@@ -1,5 +1,6 @@
 import { proxyMarketingApi } from './marketing-worker-api.mjs';
-import { isApiPath, isLegacyPath } from './marketing-worker-paths.mjs';
+import { downloadPlatform, downloadRedirect } from './marketing-worker-downloads.mjs';
+import { isApiPath, isDownloadsAlias, isLegacyPath } from './marketing-worker-paths.mjs';
 import { parseAppOrigin } from './marketing-worker-origin.mjs';
 import { marketingRedirect, secureMarketingResponse } from './marketing-worker-response.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
@@ -47,6 +48,9 @@ const httpsRedirect = (url, env) => {
   return redirect(url, isWww ? env.CANONICAL_HOST : url.hostname);
 };
 
+/** /downloads is an alias for the download page. It goes straight to the canonical host in one hop. */
+const downloadsAliasRedirect = (url, env) => (isDownloadsAlias(url.pathname) ? redirect(new URL(`/download/${url.search}`, url).href, env.CANONICAL_HOST) : null);
+
 const validateEnvironment = (env) => {
   if (!hasMarketingAssets(env)) return serviceUnavailable('The marketing assets binding is missing.');
   const appOrigin = parseAppOrigin(env?.APP_ORIGIN);
@@ -77,9 +81,10 @@ export default {
     const configuration = validateEnvironment(env);
     if (configuration instanceof Response) return configuration;
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
-    if (appRedirect) return appRedirect;
-    const hostRedirect = canonicalRedirect(url, env);
-    if (hostRedirect) return hostRedirect;
+    const siteRedirect = appRedirect ?? downloadsAliasRedirect(url, env) ?? canonicalRedirect(url, env);
+    if (siteRedirect) return siteRedirect;
+    const platform = downloadPlatform(url.pathname);
+    if (platform) return downloadRedirect(request, platform);
     if (isApiPath(url.pathname)) return proxyMarketingApi(request, env, configuration.appOrigin);
     try {
       return secureMarketingResponse(await env.ASSETS.fetch(request), url);

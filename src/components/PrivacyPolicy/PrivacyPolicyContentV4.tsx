@@ -80,7 +80,8 @@ export const PrivacyPolicyContentV4: React.FC = () => (
       you choose Allow. If you do, when you use certain features (for example opening a page, creating, exporting, or
       saving a forecast, using verification, opening a mesoscale layer, changing a map layer, using a premium feature,
       or seeing an error), GFC sends only the name of the event, an optional short non-personal detail (such as a page
-      name, layer name, or error type, never text you typed), and the GFC version. Our service adds your country,
+      name, layer name, or error type, never text you typed), the GFC version, and, in the desktop app, which operating
+      system it is running on. Our service adds your country,
       taken from Cloudflare. We do not send or store your account identifier, a fingerprint, your IP address, a
       session identifier, free text, or any forecast contents, coordinates, or filenames with these events. They are
       stored in Cloudflare&apos;s analytics service, which automatically expires them after about 90 days. You can

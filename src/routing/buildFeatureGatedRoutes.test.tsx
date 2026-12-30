@@ -36,9 +36,9 @@ describe('buildFeatureGatedRoutes', () => {
     jest.restoreAllMocks();
   });
 
-  test('registers the release-approved custom products route while other gated routes, including the recap, remain disabled', () => {
+  test('registers the release-approved custom products route with the exposed beta routes', () => {
     runWithBuildTarget('beta', () => {
-      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products', '/share/:shareId']);
+      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products', '/year-in-forecasting', '/share/:shareId']);
     });
   });
 
@@ -69,7 +69,7 @@ describe('buildFeatureGatedRoutes', () => {
   });
 
   test.each([
-    ['/year-in-forecasting', '/year-in-forecasting', 'Year in forecasting page', ['local']],
+    ['/year-in-forecasting', '/year-in-forecasting', 'Year in forecasting page', ['local', 'beta', 'production']],
     ['/share/:shareId', '/share/abc', 'Shared forecast page', ['local', 'beta']],
   ])('registers %s only on its exposed targets', async (path, visit, pageText, exposed) => {
     for (const target of ['local', 'beta', 'staging', 'production'] as const) {

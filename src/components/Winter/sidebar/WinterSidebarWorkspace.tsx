@@ -4,11 +4,10 @@
  * persistence, undo/redo, export, and map drawing live in `../core` so another
  * Winter layout can render the same workspace without this chrome.
  */
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type OLMap from 'ol/Map';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAppLayout } from '../../Layout';
-import { Button } from '../../ui/button';
 import UnofficialBadge from '../../Map/UnofficialBadge';
 import { WinterToolbar } from '../core/WinterToolbar';
 import { WinterLegend } from '../core/WinterLegend';
@@ -21,7 +20,7 @@ import { useWinterMapExport } from '../core/useWinterMapExport';
 import { useWinterWorkspaceActions, type WinterSetupGap } from '../core/useWinterWorkspaceActions';
 import { trackEvent } from '../../../lib/telemetry/events';
 import ExportModal from '../../DrawingTools/ExportModal';
-import { getActiveLayer, isEmptyDoc } from '../core/winterModel';
+import { getActiveLayer } from '../core/winterModel';
 import type { WinterNotify } from '../core/winterTypes';
 import '../core/Winter.css';
 
@@ -72,14 +71,12 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
   const [railOpen, setRailOpen] = useState(true);
   const [railTab, setRailTab] = useState<WinterRailTab>('forecast');
   const [compareOpen, setCompareOpen] = useState(false);
-  const [windowFormRequestKey, setWindowFormRequestKey] = useState(0);
   const [map, setMap] = useState<OLMap | null>(null);
   const { isModalOpen: isExportModalOpen, isExporting, initiateExport, confirmExport, cancelExport } = useWinterMapExport(map, notify);
   const forceLegendOpen = isExportModalOpen || isExporting;
 
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
 
-  const empty = useMemo(() => isEmptyDoc(doc), [doc]);
   const activeWindow = doc.windows.find((window) => window.id === doc.activeWindowId) ?? null;
   const activeLayer = getActiveLayer(doc);
   const canDraw = Boolean(activeWindow && activeLayer);
@@ -125,12 +122,6 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     setActiveLayerId(id);
   }, [setActiveLayerId]);
 
-  const handleStartForecast = useCallback(() => {
-    setRailOpen(true);
-    setRailTab('forecast');
-    setWindowFormRequestKey((key) => key + 1);
-  }, []);
-
   const handleOpenExport = useCallback(() => {
     setCompareOpen(false);
     initiateExport();
@@ -170,12 +161,15 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           tab={railTab}
           onTabChange={setRailTab}
           compareOpen={compareOpen}
-          windowFormRequestKey={windowFormRequestKey}
           notify={notify}
           onToggleCompare={handleToggleCompare}
           onSelectWindow={actions.handleSelectWindow}
           onAddWindow={actions.handleAddWindow}
+          onUpdateWindow={actions.handleUpdateWindow}
+          onRemoveWindow={actions.handleRemoveWindow}
           onAddTimelineEntry={actions.handleAddTimelineEntry}
+          onUpdateTimelineEntry={actions.handleUpdateTimelineEntry}
+          onRemoveTimelineEntry={actions.handleRemoveTimelineEntry}
           onSelectLayer={handleSelectLayer}
           onDeleteSelectedArea={actions.handleDeleteSelectedArea}
           onUpdateAreaCategory={actions.handleUpdateAreaCategory}
@@ -243,30 +237,6 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
             onOpenWindow={handleOpenWindowFromCompare}
             onExit={handleExitCompare}
           />
-        ) : null}
-
-        {/* skipcq: JS-0415 */}
-        {empty && !compareOpen ? (
-          <div className="winter-empty-overlay">
-            <section className="winter-empty-card" aria-labelledby="winter-empty-title">
-              <span className="winter-empty-card__eyebrow">Winter workspace</span>
-              <h1 id="winter-empty-title">Forecast snow and ice your way</h1>
-              <p>
-                Winter is a canvas for your own snow and ice calls. Name a time window, add the layers you want, and draw.
-                Nothing is preset and nothing is graded: the forecaster makes every call.
-              </p>
-              <ol className="winter-empty-card__steps">
-                <li><strong>Name your windows.</strong> Periods or events. Overlap them, leave gaps, or compare them side by side.</li>
-                <li><strong>Build your layers.</strong> Snow or ice, probabilistic or categorical, with your own categories, colors, and ranges.</li>
-                <li><strong>Draw your call.</strong> Draw polygons, edit vertices, undo and redo, and write the discussion inline.</li>
-              </ol>
-              <div className="winter-empty-card__actions">
-                <Button type="button" onClick={handleStartForecast}>Start a forecast</Button>
-                <Button type="button" variant="outline" onClick={actions.handleLoadSample}>Load the sample storm</Button>
-              </div>
-              <p className="winter-empty-card__meta">Autosaves on this device. Export JSON or a map image with a legend whenever you want.</p>
-            </section>
-          </div>
         ) : null}
       </div>
 

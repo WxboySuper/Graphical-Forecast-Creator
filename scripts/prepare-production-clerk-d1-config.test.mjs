@@ -44,8 +44,9 @@ test('the generated production config is git-ignored, so the injected id is neve
   assert.match(gitignore, /^cloudflare\/wrangler\.production\.clerk-d1\.generated\.jsonc$/m);
 });
 
-test('a rendered config still names the hostname placeholder, so wrangler refuses to deploy it', () => {
+test('a rendered config names the production app hostname and keeps no placeholder', () => {
   const source = readFileSync(path.join(repoRoot, 'cloudflare/wrangler.production.clerk-d1.jsonc'), 'utf8');
   const rendered = renderProductionClerkD1Config(source, UUID);
-  assert.match(rendered, /SET_PRODUCTION_CLERK_D1_HOSTNAME/);
+  assert.match(rendered, /"pattern": "app\.gfcweather\.com"/);
+  assert.doesNotMatch(rendered, /SET_[A-Z0-9_]+"/);
 });

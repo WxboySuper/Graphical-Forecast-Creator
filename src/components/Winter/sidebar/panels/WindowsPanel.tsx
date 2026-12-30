@@ -1,9 +1,12 @@
 /** Forecast rail section: named time windows (period or event) and side-by-side compare entry. */
-import React, { useEffect, useRef, useState } from 'react';
-import { Clock, Columns2, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Clock, Columns2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatWindowTime } from '../../core/winterModel';
-import { isReversedWinterRange } from '../../core/winterFreeTextTime';
-import type { WinterForecastDoc, WinterWindowType } from '../../core/winterTypes';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../ui/dialog';
+import { Button } from '../../../ui/button';
+import { areasInWindow, timelineLinksToWindow, type WindowEditInput } from '../../core/winterWindowEdits';
+import type { WinterForecastDoc, WinterWindow, WinterWindowType } from '../../core/winterTypes';
+import { WindowForm } from './WindowForm';
 
 export interface NewWindowInput {
   name: string;
@@ -15,56 +18,94 @@ export interface NewWindowInput {
 export interface WindowsPanelProps {
   doc: WinterForecastDoc;
   compareOpen: boolean;
-  windowFormRequestKey: number;
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
   onAddWindow: (input: NewWindowInput) => void;
+  onUpdateWindow: (input: WindowEditInput) => void;
+  onRemoveWindow: (id: string) => void;
 }
+
+/** Deleting a window with areas asks first, because the areas go with it. */
+const WindowDeleteDialog: React.FC<{ window: WinterWindow | null; areaCount: number; linkCount: number; onCancel: () => void; onConfirm: () => void }> = ({
+  window,
+  areaCount,
+  linkCount,
+  onCancel,
+  onConfirm,
+}) => {
+  const areaText = `${areaCount} area${areaCount === 1 ? '' : 's'}`;
+  const linkText = linkCount > 0 ? ` ${linkCount} timeline entr${linkCount === 1 ? 'y' : 'ies'} linked to it will stay and lose the link.` : '';
+  return (
+    <Dialog open={window !== null} onOpenChange={(isOpen) => { if (!isOpen) onCancel(); }}>
+      <DialogContent className="winter-dialog">
+        <DialogHeader>
+          <DialogTitle>Delete &ldquo;{window?.name}&rdquo;?</DialogTitle>
+          <DialogDescription>
+            This deletes {areaText} drawn in this window across every layer.{linkText} Undo is available afterward.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>Cancel</Button>
+          <Button variant="destructive" onClick={onConfirm}>Delete window</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/** Edit and Delete for the active window, in the same row the layer editor uses. */
+const WindowActions: React.FC<{ window: WinterWindow; onEdit: () => void; onDelete: () => void }> = ({ window, onEdit, onDelete }) => (
+  <div className="winter-layer-actions">
+    <button type="button" className="winter-btn winter-btn--small" onClick={onEdit} aria-label={`Edit window ${window.name}`}>
+      <Pencil aria-hidden="true" />
+      <span>Edit window</span>
+    </button>
+    <button type="button" className="winter-btn winter-btn--small winter-btn--danger" onClick={onDelete} aria-label={`Delete window ${window.name}`}>
+      <Trash2 aria-hidden="true" />
+      <span>Delete window</span>
+    </button>
+  </div>
+);
 
 // @codescene(disable:"Complex Method", disable:"Large Method")
 export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   doc,
   compareOpen,
-  windowFormRequestKey,
   onToggleCompare,
   onSelectWindow,
   onAddWindow,
+  onUpdateWindow,
+  onRemoveWindow,
 }) => {
-  const [windowFormOpen, setWindowFormOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [type, setType] = useState<WinterWindowType>('period');
-  const [starts, setStarts] = useState('');
-  const [ends, setEnds] = useState('');
-  const [formError, setFormError] = useState('');
-  const nameRef = useRef<HTMLInputElement>(null);
+  /** The open form: `editing` is the window being edited, or null for a new one. Null when no form is open. */
+  const [form, setForm] = useState<{ editing: WinterWindow | null } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<WinterWindow | null>(null);
+  const activeWindow = doc.windows.find((window) => window.id === doc.activeWindowId) ?? null;
 
-  useEffect(() => {
-    if (windowFormRequestKey <= 0) return;
-    setWindowFormOpen(true);
-  }, [windowFormRequestKey]);
+  const closeForm = (): void => setForm(null);
 
-  useEffect(() => {
-    if (windowFormOpen) nameRef.current?.focus();
-  }, [windowFormOpen]);
+  const removeWindow = (window: WinterWindow): void => {
+    if (form?.editing?.id === window.id) closeForm();
+    setPendingDelete(null);
+    onRemoveWindow(window.id);
+  };
 
-  const submitWindow = (event: React.FormEvent): void => {
-    event.preventDefault();
-    if (type === 'period' && isReversedWinterRange({ starts, ends })) {
-      setFormError('This window ends before it starts. Check the Starts and Ends times.');
+  const requestDelete = (window: WinterWindow): void => {
+    if (areasInWindow(doc, window.id).length > 0) {
+      setPendingDelete(window);
       return;
     }
-    setFormError('');
-    onAddWindow({
-      name: name.trim() || `Window ${doc.windows.length + 1}`,
-      type,
-      starts: starts.trim() || (type === 'event' ? 'Time TBD' : 'Start TBD'),
-      ends: type === 'event' ? '' : (ends.trim() || 'End TBD'),
-    });
-    setName('');
-    setType('period');
-    setStarts('');
-    setEnds('');
-    setWindowFormOpen(false);
+    removeWindow(window);
+  };
+
+  const submitNew = (input: NewWindowInput): void => {
+    onAddWindow(input);
+    closeForm();
+  };
+
+  const submitEdit = (input: WindowEditInput): void => {
+    onUpdateWindow(input);
+    closeForm();
   };
 
   return (
@@ -85,7 +126,7 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
             <Columns2 aria-hidden="true" />
             <span>{compareOpen ? 'Exit side by side' : 'Side by side'}</span>
           </button>
-          <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={() => setWindowFormOpen(true)}>
+          <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={() => setForm({ editing: null })}>
             <Plus aria-hidden="true" />
             <span>New window</span>
           </button>
@@ -121,42 +162,27 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
         </div>
       )}
 
-      {windowFormOpen ? (
-        <form className="winter-form" onSubmit={submitWindow} aria-label="New time window">
-          <label className="winter-field">
-            <span>Name</span>
-            <input ref={nameRef} type="text" value={name} placeholder="e.g. Friday night band" onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label className="winter-field">
-            <span>Type</span>
-            <select value={type} onChange={(event) => setType(event.target.value === 'event' ? 'event' : 'period')}>
-              <option value="period">Period (start and end)</option>
-              <option value="event">Event (single time)</option>
-            </select>
-          </label>
-          {type === 'event' ? (
-            <label className="winter-field">
-              <span>When</span>
-              <input type="text" value={starts} placeholder="Sat 4:00 PM" onChange={(event) => setStarts(event.target.value)} />
-            </label>
-          ) : (
-            <div className="winter-field-row">
-              <label className="winter-field">
-                <span>Starts</span>
-                <input type="text" value={starts} placeholder="Fri 7:00 AM" onChange={(event) => setStarts(event.target.value)} />
-              </label>
-              <label className="winter-field">
-                <span>Ends</span>
-                <input type="text" value={ends} placeholder="Sat 1:00 PM" onChange={(event) => setEnds(event.target.value)} />
-              </label>
-            </div>
-          )}
-          {formError && type === 'period' && isReversedWinterRange({ starts, ends }) ? <p className="winter-form__error" role="alert">{formError}</p> : null}
-          <div className="winter-form__actions">
-            <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">Create window</button>
-            <button type="button" className="winter-btn winter-btn--small" onClick={() => { setWindowFormOpen(false); setFormError(''); }}>Cancel</button>
-          </div>
-        </form>
+      {activeWindow ? (
+        <WindowActions window={activeWindow} onEdit={() => setForm({ editing: activeWindow })} onDelete={() => requestDelete(activeWindow)} />
+      ) : null}
+
+      <WindowDeleteDialog
+        window={pendingDelete}
+        areaCount={pendingDelete ? areasInWindow(doc, pendingDelete.id).length : 0}
+        linkCount={pendingDelete ? timelineLinksToWindow(doc, pendingDelete.id).length : 0}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) removeWindow(pendingDelete); }}
+      />
+
+      {form ? (
+        <WindowForm
+          key={form.editing?.id ?? 'new'}
+          editing={form.editing}
+          existingCount={doc.windows.length}
+          onSubmitNew={submitNew}
+          onSubmitEdit={submitEdit}
+          onCancel={closeForm}
+        />
       ) : null}
     </section>
   );

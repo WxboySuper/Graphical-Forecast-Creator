@@ -39,6 +39,8 @@ const useForecastMapSelections = () => {
   const activeCustomCategory = activeCustomLayer?.categories.find(({ id }) => id === customEditor.activeCategoryId) ?? activeCustomLayer?.categories[0];
   const currentMapView = useSelector((state: RootState) => state.forecast.currentMapView);
   const currentDay = useSelector((state: RootState) => state.forecast.forecastCycle.currentDay);
+  const cycleDate = useSelector((state: RootState) => state.forecast.forecastCycle.cycleDate);
+  const cycleGeneration = useSelector((state: RootState) => state.forecast.cycleGeneration);
   const outlooks = useSelector(selectCurrentOutlooks) as OutlookMapLike;
   const outlookOpacity = useSelector((state: RootState) => selectCurrentOutlookOpacity(state, drawingState.activeOutlookType));
   const baseMapStyle = useSelector((state: RootState) => state.overlays.baseMapStyle);
@@ -61,6 +63,8 @@ const useForecastMapSelections = () => {
     currentMapView,
     outlooks,
     currentDay,
+    cycleDate,
+    cycleGeneration,
     outlookOpacity,
     baseMapStyle,
     ghostOutlooks,

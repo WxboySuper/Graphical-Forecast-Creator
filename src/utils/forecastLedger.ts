@@ -144,6 +144,17 @@ const removeClearedEntries = (ledger: ForecastLedgerEntry[], cycles: SavedCycle[
   });
 };
 
+/** Dated empty entries for forecasts whose latest save was cleared, so older copies elsewhere lose. */
+export const clearedForecastEntries = (cycles: SavedCycle[]): ForecastLedgerEntry[] =>
+  Array.from(latestCycleByKey(cycles).values())
+    .filter((cycle) => buildLedgerEntry(cycle) === null)
+    .map((cycle) => ({
+      date: resolveEntryDate(cycle.cycleDate, cycle.timestamp),
+      workspaceId: resolveForecastWorkspaceId(cycle.workspaceId),
+      savedAt: cycle.timestamp,
+      days: {},
+    }));
+
 /** Builds the entry for the latest of the given cycles under one key, if it holds a forecast. */
 const latestEntryForKey = (cycles: SavedCycle[], key: string): ForecastLedgerEntry | null => {
   const latest = latestCycleByKey(cycles).get(key);
@@ -176,14 +187,34 @@ const mergeEntries = (
 export const getForecastLedgerStorageKey = (userId?: string | null): string =>
   userId ? getScopedStorageKey(LEDGER_KEY, getStorageScope(userId)) : LEDGER_KEY;
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const hasTextStamps = (entry: Record<string, unknown>): boolean =>
+  typeof entry.date === 'string' && typeof entry.savedAt === 'string';
+
+const isValidLedgerEntry = (entry: unknown): boolean =>
+  isPlainObject(entry) && hasTextStamps(entry) && isPlainObject(entry.days);
+
+const isUsableLedgerEntry = (entry: ForecastLedgerEntry): boolean =>
+  Boolean(entry?.date && entry.savedAt && entry.days);
+
+const assertValidLedger = (parsed: unknown): void => {
+  if (!Array.isArray(parsed) || !parsed.every(isValidLedgerEntry)) throw new Error('Invalid forecast history');
+};
+
+const parseStoredLedger = (raw: string, strict: boolean): ForecastLedgerEntry[] => {
+  const parsed: unknown = JSON.parse(raw);
+  if (strict) assertValidLedger(parsed);
+  return Array.isArray(parsed) ? (parsed as ForecastLedgerEntry[]).filter(isUsableLedgerEntry) : [];
+};
+
 /** Reads the stored ledger. Missing or unreadable data reads as empty. */
-export const loadForecastLedger = (userId?: string | null): ForecastLedgerEntry[] => {
+export const loadForecastLedger = (userId?: string | null, strict = false): ForecastLedgerEntry[] => {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(getForecastLedgerStorageKey(userId)) ?? '[]');
-    return Array.isArray(parsed)
-      ? (parsed as ForecastLedgerEntry[]).filter((entry) => Boolean(entry?.date && entry.savedAt && entry.days))
-      : [];
-  } catch {
+    return parseStoredLedger(localStorage.getItem(getForecastLedgerStorageKey(userId)) ?? '[]', strict);
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 };

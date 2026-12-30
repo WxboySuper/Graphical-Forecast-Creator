@@ -12,9 +12,13 @@ import {
   getWindowById,
 } from '../../core/winterModel';
 import type { WinterArea, WinterForecastDoc, WinterLayer, WinterTool, WinterWindow } from '../../core/winterTypes';
+import type { WinterLayout } from '../../../../pages/WinterPage';
+import { layersPlace, windowsPlace } from '../../winterPlaceNames';
 
 export interface AreasPanelProps {
   doc: WinterForecastDoc;
+  /** Which layout hosts the panel, so notices name where windows and layers live. */
+  layout: WinterLayout;
   tool: WinterTool;
   selectedAreaId: string | null;
   onSelectArea: (id: string | null) => void;
@@ -84,12 +88,13 @@ const getAreasNotice = (
   tool: WinterTool,
   activeWindow: WinterWindow | null,
   activeLayer: WinterLayer | null,
+  layout: WinterLayout,
 ): string | null => {
   if (tool === 'draw') {
     return 'Click to place points, double-click to finish. Backspace removes the last point and Escape cancels.';
   }
-  if (!activeWindow) return 'Create a time window in the Windows tab to draw areas.';
-  if (!activeLayer) return 'Add a layer in the Layers tab before drawing.';
+  if (!activeWindow) return `Create a time window in ${windowsPlace(layout)} to draw areas.`;
+  if (!activeLayer) return `Add a layer in ${layersPlace(layout)} before drawing.`;
   return null;
 };
 
@@ -227,6 +232,7 @@ const SelectedAreaEditor: React.FC<SelectedAreaEditorProps> = ({
 
 export const AreasPanel: React.FC<AreasPanelProps> = ({
   doc,
+  layout,
   tool,
   selectedAreaId,
   onSelectArea,
@@ -240,7 +246,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
   const areasInActiveWindow = getAreasInWindow(doc, activeWindow?.id ?? null);
   const unlinkedAreas = getUnlinkedAreas(doc);
   const listedAreas = getListedAreas(activeWindow, areasInActiveWindow, unlinkedAreas);
-  const notice = getAreasNotice(tool, activeWindow, activeLayer);
+  const notice = getAreasNotice(tool, activeWindow, activeLayer, layout);
   const canDraw = Boolean(activeWindow && activeLayer);
 
   return (
@@ -264,7 +270,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
           </div>
         ) : null}
         {!activeWindow && unlinkedAreas.length === 0 ? (
-          <p className="winter-empty">No active time window. Pick or create one in the Windows tab.</p>
+          <p className="winter-empty">No active time window. Pick or create one in {windowsPlace(layout)}.</p>
         ) : null}
         <AreaList doc={doc} areas={listedAreas} selectedAreaId={selectedAreaId} onSelectArea={onSelectArea} />
         <SelectedAreaEditor

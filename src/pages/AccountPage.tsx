@@ -7,15 +7,12 @@
  */
 import { SESSION_REJECTED_ERROR } from '../lib/betaApi';
 import React, { useMemo } from "react";
-import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import {
-  Activity,
   CircleUserRound,
   Cloud,
   Crown,
   LoaderCircle,
-  LogOut,
   Mail,
   Palette,
 } from "lucide-react";
@@ -34,23 +31,15 @@ import BetaAccountLoading from "../components/Beta/BetaAccountLoading";
 import BetaAuthCard from "../components/Beta/BetaAuthCard";
 import { isDesktopApp } from "../desktop/desktopBridge";
 import { useEntitlement } from "../billing/EntitlementProvider";
-import { useUserMetrics } from "../metrics/useUserMetrics";
-import type { RootState } from "../store";
-import { selectForecastCycle, selectSavedCyclesForActiveWorkspace } from "../store/forecastSlice";
-import { computeHomeStats } from "./homeUtils";
 import { flag } from "../config/flags";
 import {
-  formatLastActiveDate,
   getProviderLabel,
   getSyncStatusMeta,
-  type SyncStatusMeta,
 } from "./accountPageUtils";
-import ContactEmailLink from "../components/ContactEmailLink";
-import { AccountDeletionCard } from "./AccountDeletionCard";
-import { AccountBillingCard } from "./AccountBillingCard";
-import { AccountSummaryTile as SummaryTile } from "./AccountSummaryTile";
+import { AccountDashboardHeader, AccountMetrics } from "./AccountDashboard";
 import { MARKETING_PRICING_URL } from "../config/marketingLinks";
 import "./AccountPage.css";
+import { MigrationNotice } from "./MigrationNotice";
 
 import {
   useSignedOutAccountAuth,
@@ -111,43 +100,6 @@ const AccountHero: React.FC<{
   </section>
 );
 
-/** Shows the signed-in identity details as compact chips under the account hero. */
-const AccountIdentityChips: React.FC<{
-  email: string;
-  providerLabels: string[];
-  statusMeta?: SyncStatusMeta;
-}> = ({ email, providerLabels, statusMeta }) => (
-  <div className="account-chip-row">
-    <span className="account-chip account-chip-strong">{email}</span>
-    {providerLabels.map((provider) => (
-      <span key={provider} className="account-chip">
-        {provider}
-      </span>
-    ))}
-    {statusMeta ? (
-      <Badge variant={statusMeta.variant} className="account-sync-badge">
-        {statusMeta.label}
-      </Badge>
-    ) : null}
-  </div>
-);
-
-/** Small two-column summary row for the signed-in profile card. */
-const ProfileSummaryGrid: React.FC<{
-  email: string;
-  providerLabels: string[];
-}> = ({ email, providerLabels }) => (
-  <div className="grid gap-4 md:grid-cols-2">
-    <SummaryTile label="Email" value={email} />
-    <SummaryTile
-      label="Sign-in Method"
-      value={
-        providerLabels.length > 0 ? providerLabels.join(", ") : "Unavailable"
-      }
-    />
-  </div>
-);
-
 /** Editable byline section for the signed-in account card. */
 const DiscussionDefaultsSection: React.FC<{
   defaultForecasterName: string;
@@ -181,7 +133,6 @@ const DiscussionDefaultsSection: React.FC<{
   </div>
 );
 
-/** Bottom action row for saving defaults and ending the current session. */
 /** Opt-in disclosure for the metadata-only workflow awareness feature. */
 const WorkflowAwarenessSection: React.FC<{
   enabled: boolean;
@@ -208,95 +159,6 @@ const WorkflowAwarenessSection: React.FC<{
   </div>
 );
 
-/** Renders one account action row for an authenticated user. */
-const SignedInActionRow: React.FC<{
-  savingDefaults: boolean;
-  saveMessage: string | null;
-  onSaveDefaults: () => void;
-  onOpenForecast: () => void;
-  onSignOut: () => void;
-}> = ({
-  savingDefaults,
-  saveMessage,
-  onSaveDefaults,
-  onOpenForecast,
-  onSignOut,
-}) => (
-  <div className="account-action-row">
-    <div className="account-action-group">
-      <Button onClick={onSaveDefaults} disabled={savingDefaults}>
-        {renderSaveDefaultsButtonLabel(savingDefaults)}
-      </Button>
-      {saveMessage ? (
-        <p className="account-inline-message">{saveMessage}</p>
-      ) : null}
-    </div>
-
-    <div className="account-button-row">
-      <Button variant="ghost" asChild>
-        <Link to="/forecast" onClick={onOpenForecast}>
-          Open Forecast
-        </Link>
-      </Button>
-      <Button variant="outline" onClick={onSignOut}>
-        <LogOut className="mr-2 h-4 w-4" />
-        Sign Out
-      </Button>
-    </div>
-  </div>
-);
-
-/** Cloud library access card for premium users. */
-const CloudLibraryCardHeader: React.FC = () => (
-  <CardHeader className="account-section-header">
-    <div className="account-section-topline">
-      <div className="account-section-copy">
-        <CardTitle className="flex items-center gap-2 text-2xl">
-          <Cloud className="h-6 w-6" />
-          Cloud Cycles
-        </CardTitle>
-        <CardDescription>
-          Access, save, and organize your forecasts in the cloud. Available on
-          all your devices.
-        </CardDescription>
-      </div>
-    </div>
-  </CardHeader>
-);
-
-/** Body copy and CTA for the premium cloud-library account card. */
-const CloudLibraryCardContent: React.FC = () => (
-  <CardContent className="account-section-content">
-    <p className="mb-4 text-sm text-muted-foreground">
-      Your premium subscription includes hosted access to all your saved
-      forecast cycles. Save time by reusing previous patterns and maintain
-      consistency across multiple devices.
-    </p>
-    <Button asChild>
-      <Link to="/cloud">
-        <Cloud className="mr-2 h-4 w-4" />
-        Open Cloud Library
-      </Link>
-    </Button>
-  </CardContent>
-);
-
-/** Cloud library access card for premium users. */
-const CloudLibraryCard: React.FC = () => {
-  const { premiumActive } = useEntitlement();
-
-  if (!premiumActive) {
-    return null; // Only show for premium users
-  }
-
-  return (
-    <Card>
-      <CloudLibraryCardHeader />
-      <CloudLibraryCardContent />
-    </Card>
-  );
-};
-
 /** Local-only entry to the reusable product library; absent from every hosted build. */
 const CustomProductsCard: React.FC = () => {
   const { premiumActive } = useEntitlement();
@@ -318,172 +180,6 @@ const CustomProductsCard: React.FC = () => {
   );
 };
 
-/** Header block for the signed-in user's progress-only account metrics card. */
-const MetricsCardHeader: React.FC = () => (
-  <CardHeader className="account-section-header">
-    <div className="account-section-topline">
-      <div className="account-section-copy">
-        <CardTitle className="flex items-center gap-2 text-2xl">
-          <Activity className="h-6 w-6" />
-          Forecast Workspace Stats
-        </CardTitle>
-        <CardDescription>
-          Activity and forecasting totals for the work you have already put into
-          GFC.
-        </CardDescription>
-      </div>
-    </div>
-  </CardHeader>
-);
-
-/** Main metric grid and support copy for the signed-in user's activity card. */
-const MetricsCardContent: React.FC<{
-  metrics: ReturnType<typeof useUserMetrics>["metrics"];
-  localStats: ReturnType<typeof computeHomeStats>;
-  loading: boolean;
-  error: string | null;
-}> = ({ metrics, localStats, loading, error }) => (
-  <CardContent className="account-section-content">
-    <div className="account-summary-grid">
-      <SummaryTile
-        label="Active day streak"
-        value={loading ? "Loading..." : `${metrics.activeDayStreak}`}
-      />
-      <SummaryTile
-        label="Total active days"
-        value={loading ? "Loading..." : `${metrics.totalActiveDays}`}
-      />
-      <SummaryTile
-        label="Forecast saves"
-        value={loading ? "Loading..." : `${metrics.cyclesCreated}`}
-      />
-      <SummaryTile
-        label="Cloud saves"
-        value={loading ? "Loading..." : `${metrics.cloudCyclesSaved}`}
-      />
-      <SummaryTile
-        label="Discussions saved"
-        value={loading ? "Loading..." : `${metrics.discussionsWritten}`}
-      />
-      <SummaryTile
-        label="Verification runs"
-        value={loading ? "Loading..." : `${metrics.verificationSessionsRun}`}
-      />
-    </div>
-
-    <div className="account-subsection-card">
-      <div className="account-subsection-header">
-        <h2>Forecast workspace stats</h2>
-        <p>
-          Local forecasting activity moved here so the Home page can stay
-          focused on getting back into work.
-        </p>
-      </div>
-
-      <div className="account-summary-grid">
-        <SummaryTile label="Streak" value={`${localStats.forecastStreak}`} />
-        <SummaryTile
-          label="Total forecasts made"
-          value={`${localStats.totalForecastsMade}`}
-        />
-        <SummaryTile
-          label="Total cycles made"
-          value={`${localStats.totalCyclesMade}`}
-        />
-      </div>
-    </div>
-
-    <p className="account-support-copy">
-      Last active day:{" "}
-      <strong>
-        {loading ? "Loading..." : formatLastActiveDate(metrics.lastActiveDate)}
-      </strong>
-    </p>
-    {error ? <p className="text-sm text-muted-foreground">{error}</p> : null}
-  </CardContent>
-);
-
-/** Progress-only account metrics card fed by the hosted Firestore metrics document. */
-const MetricsCard: React.FC = () => {
-  const { metrics, loading, error } = useUserMetrics();
-  const forecastCycle = useSelector(selectForecastCycle);
-  const savedCycles = useSelector(selectSavedCyclesForActiveWorkspace);
-  const lifetimeStats = useSelector((state: RootState) => state.forecast.lifetimeCycleStats);
-  const localStats = useMemo(
-    () => computeHomeStats(forecastCycle, savedCycles, lifetimeStats),
-    [forecastCycle, savedCycles, lifetimeStats],
-  );
-
-  return (
-    <Card className="account-surface-card">
-      <MetricsCardHeader />
-      <MetricsCardContent
-        metrics={metrics}
-        localStats={localStats}
-        loading={loading}
-        error={error}
-      />
-    </Card>
-  );
-};
-
-/** Signed-in primary card with the only profile setting exposed in Phase 2. */
-const SignedInPrimaryCard: React.FC<{
-  email: string;
-  providerLabels: string[];
-  defaultForecasterName: string;
-  setDefaultForecasterName: React.Dispatch<React.SetStateAction<string>>;
-  awarenessEnabled: boolean;
-  onAwarenessEnabledChange: (enabled: boolean) => void;
-  forecastUiMessage: string | null;
-  savingDefaults: boolean;
-  saveMessage: string | null;
-  onSaveDefaults: () => void;
-  onOpenForecast: () => void;
-  onSignOut: () => void;
-}> = ({
-  email,
-  providerLabels,
-  defaultForecasterName,
-  setDefaultForecasterName,
-  awarenessEnabled,
-  onAwarenessEnabledChange,
-  savingDefaults,
-  saveMessage,
-  onSaveDefaults,
-  onOpenForecast,
-  onSignOut,
-}) => (
-  <Card className="account-surface-card">
-    <CardHeader className="account-section-header">
-      <CardTitle className="text-2xl">Profile & Preferences</CardTitle>
-      <CardDescription>
-        Keep your sign-in details and your default discussion byline ready
-        wherever you open GFC.
-      </CardDescription>
-      <ProfileSummaryGrid email={email} providerLabels={providerLabels} />
-    </CardHeader>
-
-    <CardContent className="account-section-content">
-      <DiscussionDefaultsSection
-        defaultForecasterName={defaultForecasterName}
-        setDefaultForecasterName={setDefaultForecasterName}
-      />
-      <WorkflowAwarenessSection
-        enabled={awarenessEnabled}
-        onEnabledChange={onAwarenessEnabledChange}
-      />
-      <SignedInActionRow
-        savingDefaults={savingDefaults}
-        saveMessage={saveMessage}
-        onSaveDefaults={onSaveDefaults}
-        onOpenForecast={onOpenForecast}
-        onSignOut={onSignOut}
-      />
-    </CardContent>
-  </Card>
-);
-
 /** Signed-in account experience focused on identity, defaults, and session control. */
 const SignedInAccountView: React.FC = () => {
   const {
@@ -491,7 +187,6 @@ const SignedInAccountView: React.FC = () => {
     settingsSyncStatus,
     defaultForecasterName,
     setDefaultForecasterName,
-    forecastUiMessage,
     awarenessEnabled,
     setAwarenessEnabled,
     savingDefaults,
@@ -512,48 +207,44 @@ const SignedInAccountView: React.FC = () => {
   const statusMeta = getSyncStatusMeta(settingsSyncStatus);
 
   return (
-    <div className="account-page-stack">
-      <AccountHero description="Keep your profile and app defaults ready across devices while the core forecasting workflow stays yours.">
-        <AccountIdentityChips
-          email={user?.email ?? "Unavailable"}
-          providerLabels={providerLabels}
-          statusMeta={statusMeta}
-        />
-      </AccountHero>
+    <div className="account-dash">
+      <AccountDashboardHeader
+        name={user?.displayName || defaultForecasterName}
+        email={user?.email ?? "Unavailable"}
+        providerLabels={providerLabels}
+        statusMeta={statusMeta}
+        onOpenForecast={handleOpenForecastClick}
+        onSignOut={handleSignOutClick}
+      />
 
       {migrationWarning ? (
-        <div className="account-error-box" role="alert">
-          <p>{migrationWarning}</p>
-        </div>
+        <MigrationNotice message={migrationWarning} userId={user?.uid ?? 'unknown'} />
       ) : null}
 
-      <div className="account-signed-grid">
-        <div className="account-main-stack">
-          <SignedInPrimaryCard
-            email={user?.email ?? "Unavailable"}
-            providerLabels={providerLabels}
-            defaultForecasterName={defaultForecasterName}
-            setDefaultForecasterName={setDefaultForecasterName}
-            awarenessEnabled={awarenessEnabled}
-            onAwarenessEnabledChange={setAwarenessEnabled}
-            forecastUiMessage={forecastUiMessage}
-            savingDefaults={savingDefaults}
-            saveMessage={saveMessage}
-            onSaveDefaults={handleSaveDefaultsClick}
-            onOpenForecast={handleOpenForecastClick}
-            onSignOut={handleSignOutClick}
-          />
-          <CloudLibraryCard />
-          <CustomProductsCard />
-        </div>
-        <div className="account-side-stack">
-          <MetricsCard />
-          <AccountBillingCard />
-          <AccountDeletionCard />
-        </div>
-      </div>
-
-      <p className="account-help-note">Questions, billing issues, or concerns? Email <ContactEmailLink />.</p>
+      <AccountMetrics>
+        <Card className="account-surface-card">
+          <CardHeader className="account-section-header">
+            <CardTitle className="text-xl">Preferences</CardTitle>
+          </CardHeader>
+          <CardContent className="account-section-content">
+            <DiscussionDefaultsSection
+              defaultForecasterName={defaultForecasterName}
+              setDefaultForecasterName={setDefaultForecasterName}
+            />
+            <div className="account-action-group">
+              <Button onClick={handleSaveDefaultsClick} disabled={savingDefaults}>
+                {renderSaveDefaultsButtonLabel(savingDefaults)}
+              </Button>
+              {saveMessage ? <p className="account-inline-message">{saveMessage}</p> : null}
+            </div>
+            <WorkflowAwarenessSection
+              enabled={awarenessEnabled}
+              onEnabledChange={setAwarenessEnabled}
+            />
+          </CardContent>
+        </Card>
+        <CustomProductsCard />
+      </AccountMetrics>
     </div>
   );
 };

@@ -1,32 +1,14 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from './build.mjs';
 import { buildReleaseHtml } from './releases.mjs';
-import { selectDesktopAssets } from '../../marketing/src/scripts/downloads.js';
 import { escapeHtml, parseFrontMatter, renderTemplate } from './template.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-describe('desktop download release selection', () => {
-  it('skips drafts, mac-test tags, and releases without the requested platform asset', () => {
-    const asset = (name, tag) => ({ name, browser_download_url: `https://example.test/${tag}/${name}` });
-    const releases = [
-      { tag_name: 'v9.0.0-beta.4', assets: [asset('GFC.AppImage', 'new')] },
-      { tag_name: 'mac-test-2', assets: [asset('GFC.dmg', 'test')] },
-      { tag_name: 'v9.0.0-beta.3', draft: true, assets: [asset('GFC.exe', 'draft')] },
-      { tag_name: 'v9.0.0-beta.2', assets: [asset('GFC.exe', 'older'), asset('GFC.dmg', 'older')] },
-    ];
-    assert.deepEqual(selectDesktopAssets(releases), {
-      windows: 'https://example.test/older/GFC.exe',
-      linux: 'https://example.test/new/GFC.AppImage',
-      macos: 'https://example.test/older/GFC.dmg',
-    });
-  });
-});
 
 describe('template engine', () => {
   it('escapes values, keeps raw values, and expands partials', () => {
@@ -85,6 +67,8 @@ describe('page front matter safety', () => {
       for (const dir of ['pages', 'partials', 'data', 'styles', 'scripts']) mkdirSync(path.join(src, dir), { recursive: true });
       writeFileSync(path.join(src, 'data', 'site.json'), JSON.stringify({ siteUrl: 'https://example.test', description: 'd' }));
       writeFileSync(path.join(src, 'partials', 'layout.html'), '{{{ content }}}');
+      writeFileSync(path.join(src, 'partials', 'pricing-premium-cta.html'), '');
+      writeFileSync(path.join(src, 'partials', 'pricing-trial-cta.html'), '');
       writeFileSync(path.join(src, 'scripts', 'site.js'), '1');
       writeFileSync(path.join(src, 'scripts', 'theme.js'), '1');
       writeFileSync(path.join(src, 'pages', 'x.html'), ['---', ...frontMatter, '---', 'body'].join('\n'));
@@ -137,12 +121,54 @@ describe('marketing site build', () => {
 
   before(() => {
     outDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
-    routes = buildSite({ root: ROOT, outDir });
+    routes = buildSite({ root: ROOT, outDir, env: {} });
   });
 
   after(() => rmSync(outDir, { recursive: true, force: true }));
 
   const read = (file) => readFileSync(path.join(outDir, file), 'utf8');
+
+  it('shows the trial on the default pricing page', () => {
+    const pricing = read('pricing/index.html');
+    assert.ok(pricing.includes('Try Premium free for one month. No card needed to start.'));
+    assert.ok(pricing.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Try for Free</a>'));
+    assert.ok(pricing.includes('Is there a free trial of Premium?'));
+  });
+
+  it('hides the trial when the pricing build explicitly disables it', () => {
+    const disabledOutDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
+    try {
+      for (const value of ['false', '']) {
+        buildSite({ root: ROOT, outDir: disabledOutDir, env: { PREMIUM_TRIAL_ENABLED: value } });
+        const pricing = readFileSync(path.join(disabledOutDir, 'pricing/index.html'), 'utf8');
+        assert.doesNotMatch(pricing, /trial/i);
+        assert.ok(pricing.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Upgrade in your account</a>'));
+        assert.doesNotMatch(pricing, /Try for Free|plan-cta/);
+      }
+    } finally {
+      rmSync(disabledOutDir, { recursive: true, force: true });
+    }
+  });
+
+  it('adds the trial note and first pricing FAQ only as part of the enabled pricing page', () => {
+    const enabledOutDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
+    try {
+      buildSite({ root: ROOT, outDir: enabledOutDir, env: { PREMIUM_TRIAL_ENABLED: 'true' } });
+      const pricing = readFileSync(path.join(enabledOutDir, 'pricing/index.html'), 'utf8');
+      const premiumPlan = /<article class="plan featured reveal">([\s\S]*?)<\/article>/.exec(pricing)?.[1];
+      assert.ok(premiumPlan?.includes('Try Premium free for one month. No card needed to start.'));
+      assert.ok(premiumPlan?.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Try for Free</a>'));
+      assert.ok(premiumPlan?.includes('<a class="btn btn-ghost" href="https://app.gfcweather.com/account">Upgrade in your account</a>'));
+      assert.ok(premiumPlan.indexOf('>Try for Free</a>') < premiumPlan.indexOf('>Upgrade in your account</a>'));
+      assert.ok(!premiumPlan?.includes('btn btn-primary" href="https://app.gfcweather.com/account">Upgrade in your account'));
+      const firstQuestion = /<div class="faqlist">\s*<div class="qa"><button[^>]+>([^<]+)/.exec(pricing)?.[1];
+      assert.equal(firstQuestion, 'Is there a free trial of Premium?');
+      assert.ok(pricing.includes('Yes. You can try Premium free for one month, and no card is required to start. If you already plan to renew, you can choose to add a card. Nothing is charged unless you add a card. If you do not add a card, the trial pauses when the month ends. Your saved custom products stay, but new saves and edits lock until you add a card. Each account and each verified email can use one trial. Existing customers can use a trial too.'));
+      assert.doesNotMatch(readdirSync(enabledOutDir, { recursive: true }).join('\n'), /pricing-trial/i);
+    } finally {
+      rmSync(enabledOutDir, { recursive: true, force: true });
+    }
+  });
 
   it('renders every expected page to a clean-URL index file', () => {
     for (const route of ['/', '/features', '/learn', '/learn/getting-started', '/learn/experienced', '/pricing', '/updates', '/about', '/contact', '/terms', '/privacy']) {
@@ -176,6 +202,18 @@ describe('marketing site build', () => {
     assert.ok(home.includes('GFC has opened many doors for me'));
     assert.match(home, /<strong>Adler<\/strong>/);
     assert.ok(home.includes('far less buggy'));
+  });
+
+  it('keeps installers on /download and only a link to it on the home page', () => {
+    const home = read('index.html');
+    assert.match(home, /<section class="section wrap" id="download"/);
+    assert.match(home, /href="\/download\/"/);
+    assert.doesNotMatch(home, /data-download-platform|releases\/download|\/download\/(windows|macos|linux)|\.exe|\.dmg|AppImage/);
+    assert.doesNotMatch(home, /downloads\.[0-9a-f]{10}\.js|type="module"/);
+    const download = read('download/index.html');
+    for (const platform of ['windows', 'macos', 'linux']) assert.ok(download.includes(`href="/download/${platform}"`), `${platform} link is missing`);
+    assert.match(download, /<h1>Get GFC for your computer\.<\/h1>/);
+    assert.match(download, /id="faq"/);
   });
 
   it('renders legal pages from the repository policy files', () => {

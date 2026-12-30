@@ -267,14 +267,20 @@ function useCloudCycleSubscription({
     }
 
     setLoading(true);
+    let listError: string | null = null;
     unsubscribeRef.current = subscribeToCloudCycles({
       userId,
       onUpdate: (nextCycles) => {
         setCycles(nextCycles);
         setLoading(false);
+        // A later good list clears the list failure, but leaves errors from save or delete alone.
+        const recovered = listError;
+        if (recovered) setError((current) => (current === recovered ? null : current));
+        listError = null;
       },
       onError: (nextError) => {
         console.error('Cloud cycles subscribe error:', nextError);
+        listError = nextError.message;
         setError(nextError.message);
         setLoading(false);
       },

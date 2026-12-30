@@ -22,6 +22,16 @@ The ordinary var `DISCORD_PING_USER_ID` in `cloudflare/wrangler.feedback.jsonc` 
 
 Status notifications run in the background. A Discord failure never fails or delays the status change.
 
+## Clerk sign-in (beta and v3)
+
+The feedback Worker and the telemetry Worker's active counter accept both Firebase ID tokens (the 2.x app) and Clerk session tokens (beta and v3). Clerk checks use only public values in `cloudflare/wrangler.feedback.jsonc` and `cloudflare/wrangler.telemetry.jsonc`, so no Worker secret is needed:
+
+- `CLERK_JWT_KEY`: the PEM public key of each Clerk instance (Clerk Dashboard → API keys → Show JWT public key). Separate several keys with commas, for example beta and production. Escaped `\n` newlines are accepted.
+- `CLERK_ISSUER`: each instance's frontend domain as it appears in the token `iss` claim, for example `https://<clerk frontend domain>`, comma-separated to match the keys.
+- `CLERK_AUTHORIZED_PARTIES`: the app origins allowed to send a Clerk session (`https://beta.gfcweather.com` and `https://app.gfcweather.com`).
+
+Both Worker configs already set `CLERK_JWT_KEY` and `CLERK_ISSUER`. If either value is removed or left empty, Clerk tokens get `401` and only Firebase tokens are accepted. Deploy the Workers after changing them.
+
 ## Read and update feedback
 
 Use `FEEDBACK_ADMIN_TOKEN` from a secure shell environment. The API returns JSON. Never paste the token into a shared terminal transcript.

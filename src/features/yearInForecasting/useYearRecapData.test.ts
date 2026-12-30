@@ -88,7 +88,7 @@ describe('useYearRecapData', () => {
     expect(result.current).toEqual({ status: 'ready', data: report, error: null });
     const data = result.current.data;
     expect(data).not.toBeNull();
-    expect(getScenes(data!)).toEqual(['cover', 'volume', 'rhythm', 'convective', 'title', 'card']);
+    expect(getScenes(data!)).toEqual(['cover', 'tease', 'volume', 'calendar', 'rhythm', 'days', 'title', 'card']);
   });
 
   test('keeps dense and sparse fixtures selectable in development builds only', () => {

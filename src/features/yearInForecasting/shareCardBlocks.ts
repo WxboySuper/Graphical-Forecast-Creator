@@ -206,7 +206,7 @@ export const drawTitleBlock = ({ ctx, model, width, top, compact }: BlockOptions
   const wordmark = drawShiftWordmark({ ctx, x: margin, y: top, width: theme.wordmarkWidth });
   const kickerTop = wordmark.bottom + theme.markGap;
   drawText(ctx, {
-    text: 'YOUR FORECASTER TYPE',
+    text: model.hasForecastHistory === false ? 'YOUR GFC RECORD' : 'YOUR FORECASTER TYPE',
     x: margin,
     y: kickerTop + theme.kickerSize,
     size: theme.kickerSize,
@@ -402,17 +402,18 @@ interface StatColumnOptions {
 }
 
 /** One stat column: huge bone number on the ink band with a lime mono label. */
-const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: StatColumnOptions): void => {
-  if (index > 0) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(248, 242, 231, 0.28)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(left - (compact ? 18 : 26), top + 22);
-    ctx.lineTo(left - (compact ? 18 : 26), top + bandHeight - 18);
-    ctx.stroke();
-    ctx.restore();
-  }
+const paintStatDivider = ({ ctx, left, top, bandHeight, compact }: Omit<StatColumnOptions, 'stat' | 'index'>): void => {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(248, 242, 231, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(left - (compact ? 18 : 26), top + 22);
+  ctx.lineTo(left - (compact ? 18 : 26), top + bandHeight - 18);
+  ctx.stroke();
+  ctx.restore();
+};
+
+const paintStatValue = ({ ctx, stat, left, top, compact }: Omit<StatColumnOptions, 'bandHeight' | 'index'>): void => {
   drawText(ctx, {
     text: String(stat.value),
     x: left,
@@ -422,16 +423,27 @@ const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: S
     tracking: -1.6,
     color: YIF_COLORS.bone,
   });
+};
+
+const paintStatLabel = ({ ctx, stat, left, top, bandHeight, compact }: Omit<StatColumnOptions, 'index'>): void => {
   drawText(ctx, {
     text: stat.label.toUpperCase(),
     x: left + 2,
     y: top + bandHeight - (compact ? 16 : 20),
-    size: compact ? 12.5 : 15.5,
+    size: stat.label.length > 24 ? 9 : compact ? 12.5 : 15.5,
     weight: 600,
     family: 'mono',
-    tracking: 1.8,
+    tracking: stat.label.length > 24 ? 0 : 1.8,
     color: YIF_COLORS.lime,
   });
+};
+
+const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: StatColumnOptions): void => {
+  if (index > 0) {
+    paintStatDivider({ ctx, left, top, bandHeight, compact });
+  }
+  paintStatValue({ ctx, stat, left, top, compact });
+  paintStatLabel({ ctx, stat, left, top, bandHeight, compact });
 };
 
 /** Full-bleed ink stats band with a lime top rule; returns the y below it. */
@@ -740,7 +752,7 @@ const drawGradePanel = ({
     return;
   }
   drawText(ctx, {
-    text: 'None graded yet',
+    text: model.gradedCount ? `${model.gradedCount} grade cards` : 'No grade cards recorded',
     x: x + pad,
     y: y + height - (compact ? 34 : 44),
     size: compact ? 22 : 28,

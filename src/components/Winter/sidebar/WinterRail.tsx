@@ -1,10 +1,12 @@
 /** Winter sidebar rail: Forecast, Timeline, and Discuss tabs with a compact save/export footer. */
+import { ToolbarFeedbackButton } from '../../Feedback/BetaFeedbackChrome';
 import React from 'react';
 import { Image as ImageIcon, Save } from 'lucide-react';
 import type { WinterForecastController } from '../core/useWinterForecast';
 import type { WinterForecastDoc, WinterNotify, WinterTool } from '../core/winterTypes';
 import { WindowsPanel, type NewWindowInput } from './panels/WindowsPanel';
 import { TimelinePanel, type NewTimelineInput } from './panels/TimelinePanel';
+import type { TimelineEditInput, WindowEditInput } from '../core/winterWindowEdits';
 import { LayersPanel } from './panels/LayersPanel';
 import { AreasPanel } from './panels/AreasPanel';
 import { DiscussionPanel } from './panels/DiscussionPanel';
@@ -22,12 +24,15 @@ export interface WinterRailProps {
   tab: WinterRailTab;
   onTabChange: (tab: WinterRailTab) => void;
   compareOpen: boolean;
-  windowFormRequestKey: number;
   notify: WinterNotify;
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
   onAddWindow: (input: NewWindowInput) => void;
+  onUpdateWindow: (input: WindowEditInput) => void;
+  onRemoveWindow: (id: string) => void;
   onAddTimelineEntry: (input: NewTimelineInput) => void;
+  onUpdateTimelineEntry: (input: TimelineEditInput) => void;
+  onRemoveTimelineEntry: (id: string) => void;
   onSelectLayer: (id: string) => void;
   onDeleteSelectedArea: () => void;
   onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
@@ -38,17 +43,21 @@ export interface WinterRailProps {
 }
 
 // skipcq: JS-D1001
+// @codescene(disable:"Large Method")
 export const WinterRail: React.FC<WinterRailProps> = ({
   controller,
   tab,
   onTabChange,
   compareOpen,
-  windowFormRequestKey,
   notify,
   onToggleCompare,
   onSelectWindow,
   onAddWindow,
+  onUpdateWindow,
+  onRemoveWindow,
   onAddTimelineEntry,
+  onUpdateTimelineEntry,
+  onRemoveTimelineEntry,
   onSelectLayer,
   onDeleteSelectedArea,
   onUpdateAreaCategory,
@@ -86,13 +95,16 @@ export const WinterRail: React.FC<WinterRailProps> = ({
 
         {tab === 'forecast' ? (
           <div className="winter-rail__sections">
+            {/* Keyed on the reset key, so an open edit form closes when another forecast replaces the document. */}
             <WindowsPanel
+              key={discussionResetKey}
               doc={doc}
               compareOpen={compareOpen}
-              windowFormRequestKey={windowFormRequestKey}
               onToggleCompare={onToggleCompare}
               onSelectWindow={onSelectWindow}
               onAddWindow={onAddWindow}
+              onUpdateWindow={onUpdateWindow}
+              onRemoveWindow={onRemoveWindow}
             />
             <LayersPanel
               doc={doc}
@@ -102,6 +114,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
             />
             <AreasPanel
               doc={doc}
+              layout="sidebar"
               tool={tool as WinterTool}
               selectedAreaId={selectedAreaId}
               onSelectArea={selectArea}
@@ -116,8 +129,11 @@ export const WinterRail: React.FC<WinterRailProps> = ({
         {tab === 'timeline' ? (
           <div className="winter-rail__sections">
             <TimelinePanel
+              key={discussionResetKey}
               doc={doc}
               onAddTimelineEntry={onAddTimelineEntry}
+              onUpdateTimelineEntry={onUpdateTimelineEntry}
+              onRemoveTimelineEntry={onRemoveTimelineEntry}
               onSelectWindow={handleTimelineWindowSelect}
             />
           </div>
@@ -143,6 +159,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
             {saveStatus === 'saved' && `Saved locally · ${lastSaved?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? 'just now'}`}
           </span>
         </span>
+        <ToolbarFeedbackButton />
         <div className="winter-rail__footer-actions">
           <button type="button" className="winter-btn winter-btn--small" onClick={onOpenSave}>
             <Save aria-hidden="true" />

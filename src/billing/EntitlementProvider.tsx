@@ -34,13 +34,17 @@ const readPeriodEndNanoseconds = (value: object): number => {
 };
 
 const normalizeBetaPeriodEnd = (value: unknown): Date | null => {
-  const date = readPeriodEndDate(value) ?? readPeriodEndTimestamp(value);
+  // Entitlements are normalized twice on the Clerk path, so an already-parsed Date must pass through.
+  const date = value instanceof Date ? value : readPeriodEndDate(value) ?? readPeriodEndTimestamp(value);
   return date && !Number.isNaN(date.getTime()) ? date : null;
 };
 
 const hasInvalidBetaPeriodEnd = (value: unknown): boolean => value !== null && value !== undefined && normalizeBetaPeriodEnd(value) === null;
 
+export type TrialChoice = 'no_card' | 'with_card';
+
 interface BillingConfig {
+  premiumTrialEnabled: boolean;
   billingEnabled: boolean;
   checkoutEnabled: boolean;
   annualPromoActive: boolean;
@@ -49,6 +53,7 @@ interface BillingConfig {
 }
 
 interface UserEntitlementDocument {
+  trialEnd?: Date | null;
   uid: string;
   premiumActive: boolean;
   effectiveSource: EffectiveSource;
@@ -63,6 +68,9 @@ interface UserEntitlementDocument {
 }
 
 interface EntitlementContextValue {
+  premiumTrialEnabled: boolean;
+  trialEnd: Date | null;
+  trialReminderKey: string | null;
   entitlementStatus: EntitlementStatus;
   premiumActive: boolean;
   planInterval: PlanInterval;
@@ -80,11 +88,12 @@ interface EntitlementContextValue {
   monthlyDisplayPrice: string;
   annualDisplayPrice: string;
   error: string | null;
-  openCheckout: (plan: 'monthly' | 'annual') => Promise<void>;
-  openBillingPortal: () => Promise<void>;
+  openCheckout: (plan: 'monthly' | 'annual', trial?: TrialChoice) => Promise<void>;
+  openBillingPortal: (trialCard?: boolean) => Promise<void>;
 }
 
 const DEFAULT_BILLING_CONFIG: BillingConfig = {
+  premiumTrialEnabled: false,
   billingEnabled: false,
   checkoutEnabled: false,
   annualPromoActive: false,
@@ -131,6 +140,7 @@ const fetchBillingConfig = async (): Promise<BillingConfig> => {
     const data = await response.json();
     return {
       billingEnabled: Boolean(data.billingEnabled),
+      premiumTrialEnabled: data.premiumTrialEnabled === true,
       checkoutEnabled: Boolean(data.checkoutEnabled),
       annualPromoActive: Boolean(data.annualPromoActive),
       monthlyDisplayPrice: typeof data.monthlyDisplayPrice === 'string' ? data.monthlyDisplayPrice : DEFAULT_BILLING_CONFIG.monthlyDisplayPrice,
@@ -187,6 +197,7 @@ const readEntitlementDocument = (value: Partial<UserEntitlementDocument> | undef
     stripeSubscriptionId: normalizeNullableString(value.stripeSubscriptionId),
     cancelAtPeriodEnd: Boolean(value.cancelAtPeriodEnd),
     currentPeriodEnd: value.currentPeriodEnd ?? null,
+    trialEnd: normalizeBetaPeriodEnd(value.trialEnd),
     betaOverrideActive,
     updatedAt: value.updatedAt ?? null,
   };
@@ -493,10 +504,14 @@ const createEntitlementContextValue = (args: {
   entitlementStatus: EntitlementStatus;
   error: string | null;
   hostedAuthEnabled: boolean;
-  openBillingPortal: () => Promise<void>;
-  openCheckout: (plan: 'monthly' | 'annual') => Promise<void>;
+  openBillingPortal: (trialCard?: boolean) => Promise<void>;
+  openCheckout: (plan: 'monthly' | 'annual', trial?: TrialChoice) => Promise<void>;
 }): EntitlementContextValue => ({
   entitlementStatus: args.entitlementStatus,
+  premiumTrialEnabled: args.billingConfig.premiumTrialEnabled,
+  trialEnd: args.entitlement.trialEnd ?? null,
+  trialReminderKey: args.entitlement.stripeSubscriptionId && args.entitlement.trialEnd
+    ? `${args.entitlement.stripeSubscriptionId}:${args.entitlement.trialEnd.getTime()}` : null,
   premiumActive: args.entitlement.premiumActive,
   planInterval: args.entitlement.planInterval,
   billingStatus: args.entitlement.billingStatus,
@@ -567,11 +582,15 @@ const useBillingActions = (
   }, [checkoutEnabled]);
 
   /** Starts a Stripe checkout flow for the selected billing interval. */
-  const openCheckout = useCallback(async (plan: 'monthly' | 'annual'): Promise<void> => {
+  const openCheckout = useCallback(async (plan: 'monthly' | 'annual', trial?: TrialChoice): Promise<void> => {
     const currentUser = requireBillingUser();
     requireCheckoutEnabled();
 
-    const { response, data } = await fetchBillingAction(currentUser, '/api/billing/checkout', { plan });
+    const { response, data } = await fetchBillingAction(currentUser, '/api/billing/checkout', { plan, ...(trial ? { trial } : {}) });
+    if (trial && response.ok && data.trialStarted === true) {
+      window.location.reload();
+      return;
+    }
     if (!response.ok || typeof data.url !== 'string') {
       throw new Error(typeof data.error === 'string' ? data.error : 'Unable to start checkout right now.');
     }
@@ -580,10 +599,10 @@ const useBillingActions = (
   }, [requireBillingUser, requireCheckoutEnabled]);
 
   /** Opens the Stripe billing portal for an existing customer. */
-  const openBillingPortal = useCallback(async (): Promise<void> => {
+  const openBillingPortal = useCallback(async (trialCard?: boolean): Promise<void> => {
     const currentUser = requireBillingUser();
 
-    const { response, data } = await fetchBillingAction(currentUser, '/api/billing/portal');
+    const { response, data } = await fetchBillingAction(currentUser, '/api/billing/portal', trialCard ? { trialCard } : undefined);
     if (!response.ok || typeof data.url !== 'string') {
       throw new Error(typeof data.error === 'string' ? data.error : 'Unable to open billing management right now.');
     }

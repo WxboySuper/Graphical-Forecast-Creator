@@ -8,6 +8,7 @@ const renderPanel = (
 ) => render(
   <AreasPanel
     doc={doc}
+    layout="sidebar"
     tool="select"
     selectedAreaId={null}
     onSelectArea={jest.fn()}
@@ -50,6 +51,7 @@ describe('AreasPanel', () => {
     rerender(
       <AreasPanel
         doc={doc}
+        layout="sidebar"
         tool="select"
         selectedAreaId="p8"
         onSelectArea={jest.fn()}

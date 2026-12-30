@@ -54,7 +54,6 @@ import {
 import useAutoCategorical from '../hooks/useAutoCategorical';
 import { useAutoTstm } from '../hooks/useAutoTstm';
 import AutoTstmWorkspaceTools from '../components/AutoTstm/AutoTstmWorkspaceTools';
-import { AUTO_TSTM_DISABLED, AUTO_TSTM_DISABLED_MESSAGE } from '../config/autoTstmDisable';
 import type { AddToastFn } from '../components/Layout';
 import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
@@ -860,15 +859,8 @@ const ForecastPageContent: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ w
     return <EmergencyModeMessage />;
   }
   return (
-    <div ref={forecastShellRef} className={`forecast-page-shell${showLegacyNotice ? ' forecast-page-shell--legacy-notice' : ''}${AUTO_TSTM_DISABLED ? ' forecast-page-shell--auto-tstm-disabled' : ''}`}>
+    <div ref={forecastShellRef} className={`forecast-page-shell${showLegacyNotice ? ' forecast-page-shell--legacy-notice' : ''}`}>
       {showLegacyNotice ? <LegacyForecastNotice noticeRef={legacyNoticeRef} onDismiss={dismissLegacyNotice} /> : null}
-      {AUTO_TSTM_DISABLED ? (
-        <div data-testid="auto-tstm-disabled-banner" role="status" className="border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-foreground">
-          <span>
-            <strong>Auto-TSTM disabled:</strong> {AUTO_TSTM_DISABLED_MESSAGE}
-          </span>
-        </div>
-      ) : null}
       <AutoSaveConflictNotice
         userId={user?.uid}
         workspaceId={workspaceId}

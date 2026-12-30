@@ -210,7 +210,7 @@ const EstimateContent: React.FC<Pick<ReturnType<typeof usePopulationEstimate>, '
 };
 
 /** Beta-only on-demand population estimate for the active day's active hazard. */
-const PopulationEstimateBeta: React.FC = () => {
+const PopulationEstimateBeta: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const currentDay = useSelector((state: RootState) => state.forecast.forecastCycle.currentDay);
   const activeOutlookType = useSelector((state: RootState) => state.forecast.drawingState.activeOutlookType);
   const currentDayData = useSelector((state: RootState) => state.forecast.forecastCycle.days[currentDay]?.data);
@@ -223,6 +223,12 @@ const PopulationEstimateBeta: React.FC = () => {
 
   return (
     <>
+      {compact ? (
+        <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 gap-1.5 rounded-lg border-violet-500/40 px-2 text-xs font-semibold" onClick={handleEstimate} disabled={isLoading} title={`Population beta: Day ${currentDay} ${outlookLabels[activeOutlookType]}`}>
+          <Users className="h-4 w-4" />
+          Estimate population
+        </Button>
+      ) : (
       <div className="flex min-w-[250px] shrink-0 flex-col justify-between rounded-xl border border-violet-500/30 bg-violet-500/5 px-3 py-1">
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4 text-violet-700 dark:text-violet-300" />
@@ -243,6 +249,7 @@ const PopulationEstimateBeta: React.FC = () => {
           Estimate affected population
         </Button>
       </div>
+      )}
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent>

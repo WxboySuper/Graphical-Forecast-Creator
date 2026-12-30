@@ -15,6 +15,7 @@ import type { WinterArea, WinterNotify, WinterTimelineEntry, WinterWindow } from
 import type { NewWindowInput } from '../sidebar/panels/WindowsPanel';
 import type { NewTimelineInput } from '../sidebar/panels/TimelinePanel';
 import { toastName } from './winterToastText';
+import { useWinterEntryActions } from './useWinterEntryActions';
 
 /** The window or layer a draw action still needs. */
 export type WinterSetupGap = 'window' | 'layer';
@@ -173,7 +174,12 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<WinterWo
     updateDoc((previous) => (previous.discussion === html ? previous : { ...previous, discussion: html }));
   }, [updateDoc]);
 
-  return { handleSelectWindow, handleAddWindow, handleAddTimelineEntry, handleDiscussionChange };
+  return {
+    handleSelectWindow,
+    handleAddWindow,
+    handleAddTimelineEntry,
+    handleDiscussionChange,
+  };
 }
 
 /** Sample/blank docs and JSON import/export. Cloud save and open live in useWinterCloud. */
@@ -225,6 +231,7 @@ export function useWinterWorkspaceActions(args: WinterWorkspaceActionsArgs) {
   return {
     ...useAreaActions(args),
     ...useContentActions(args),
+    ...useWinterEntryActions(args),
     ...useDocActions(args),
   };
 }

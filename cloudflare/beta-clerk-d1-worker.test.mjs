@@ -10,16 +10,16 @@ import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { createEnv, createToken, jwtKey, emailHash, snapshotManifest, hostedProduct, clientCycleMetadata, clientWorkflowRecord, withClerkFetch } from './beta-api-fixtures.mjs';
 import { verifyToken } from '@clerk/backend';
-import { sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
+import { sendSignedStripeEvent, withMockFetch, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
 import { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } from '../server/cloud-cycle-quota.js';
 
 beforeEach(() => __test.clearAuthCache());
 
-const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
+const call = (path, env, { method = 'GET', body, authenticated = true } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
   method,
-  headers: { Authorization: `Bearer ${createToken()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  headers: { ...(authenticated ? { Authorization: `Bearer ${createToken()}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
   ...(body ? { body: JSON.stringify(body) } : {}),
 }), env);
 
@@ -731,14 +731,34 @@ test('lapsed premium keeps cloud cycle reads and deletes but refuses rename and 
   });
 });
 
-const cloudCycleQuotaDatabase = (count = 100) => {
+test('cloud cycle routes hide another account records and require sign-in', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  db.cloudCycles.set('other-user:private-cycle', { id: 'private-cycle', user_id: 'other-user', label: 'Private', cycle_date: '2026-10-15', metadata_json: '{}', payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '' });
+  const env = createEnv(db);
+  await withClerkFetch(async () => {
+    const listed = await call('/api/cloud-cycles', env);
+    assert.equal(listed.status, 200);
+    assert.deepStrictEqual((await listed.json()).cycles, []);
+    for (const [path, method] of [['/api/cloud-cycles/private-cycle', 'GET'], ['/api/cloud-cycles/private-cycle', 'PATCH'], ['/api/cloud-cycles/private-cycle', 'DELETE']]) {
+      const response = await call(path, env, { method, ...(method === 'PATCH' ? { body: { label: 'Changed' } } : {}) });
+      assert.equal(response.status, 404, `${method} ${path}`);
+    }
+    for (const [path, method] of [['/api/cloud-cycles', 'GET'], ['/api/cloud-cycles/private-cycle', 'GET'], ['/api/cloud-cycles/private-cycle', 'PATCH'], ['/api/cloud-cycles/private-cycle', 'DELETE']]) {
+      const response = await call(path, env, { method, authenticated: false, ...(method === 'PATCH' ? { body: { label: 'Changed' } } : {}) });
+      assert.equal(response.status, 401, `signed out ${method} ${path}`);
+    }
+  });
+});
+
+const cloudCycleQuotaDatabase = (count = 100, { migrationImport = 0 } = {}) => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   for (let index = 0; index < count; index += 1) {
     const id = `existing-${index}`;
     db.cloudCycles.set(`user_beta_test:${id}`, {
       id, user_id: 'user_beta_test', label: id, cycle_date: '2026-10-15', metadata_json: '{}',
-      payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '',
+      payload_json: '{}', payload_bytes: 2, migration_import: migrationImport, created_at: '', updated_at: '',
     });
   }
   return db;
@@ -789,6 +809,27 @@ test('cloud cycle update-only writes do not recreate deleted cycles when below q
   });
 });
 
+test('migrated cloud cycles count toward the new-write quota but keep their records usable', async () => {
+  const db = cloudCycleQuotaDatabase(150, { migrationImport: 1 });
+  await withClerkFetch(async () => {
+    const blocked = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'new-after-migration', label: 'New', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'new-after-migration', label: 'New' }), payloadJson: '{}',
+    } });
+    assert.equal(blocked.status, 409);
+    assert.equal(db.cloudCycles.has('user_beta_test:new-after-migration'), false);
+
+    const updated = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Updated', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'existing-0', label: 'Updated' }), payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(updated.status, 200);
+    const renamed = await call('/api/cloud-cycles/existing-1', createEnv(db), { method: 'PATCH', body: { label: 'Renamed' } });
+    assert.equal(renamed.status, 200);
+    const removed = await call('/api/cloud-cycles/existing-2', createEnv(db), { method: 'DELETE' });
+    assert.equal(removed.status, 200);
+    assert.equal(db.cloudCycles.size, 149);
+  });
+});
+
 test('cloud cycle quota is per workspace: Severe filling up does not block another workspace', async () => {
   const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
@@ -836,7 +877,7 @@ for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a work
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, deletedSnapshotMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, deletedSnapshotMigration, cycleMigratedQuotaMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
@@ -845,6 +886,7 @@ async function createD1SQLite() {
     readFile(new URL('./migrations/0006_cloud_cycle_workspace_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0007_custom_product_quota_20.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0008_deleted_snapshots.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0013_cloud_cycle_migrated_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
@@ -855,16 +897,18 @@ async function createD1SQLite() {
   sqlite.exec(cycleWorkspaceQuotaMigration);
   sqlite.exec(customProductQuotaMigration);
   sqlite.exec(deletedSnapshotMigration);
-  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration };
+  sqlite.exec(cycleMigratedQuotaMigration);
+  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, cycleMigratedQuotaMigration, customProductQuotaMigration };
 }
 
 test('the D1 schema and Worker quota constants agree in SQLite', async () => {
-  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration } = await createD1SQLite();
+  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, cycleMigratedQuotaMigration, customProductQuotaMigration } = await createD1SQLite();
   try {
     assert.equal(MAX_PRODUCT_METRIC_DAILY_EVENTS, 500);
     assert.match(workerSource, /from '\.\.\/server\/cloud-cycle-quota\.js'/);
     for (const cap of new Set(Object.values(CLOUD_CYCLE_QUOTA_BY_WORKSPACE))) {
       assert.ok(cycleWorkspaceQuotaMigration.includes(`>= ${cap}`), `cloud cycle SQL quota should remain ${cap}`);
+      assert.ok(cycleMigratedQuotaMigration.includes(`>= ${cap}`), `migrated cloud cycle SQL quota should remain ${cap}`);
     }
     for (const [constant, limit] of [['MAX_CUSTOM_PRODUCTS', 20], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
       assert.match(workerSource, new RegExp(`const ${constant} = ${limit};`));
@@ -895,6 +939,26 @@ test('the D1 cloud-cycle trigger caps each workspace separately', async () => {
   } finally { sqlite.close(); }
 });
 
+test('migrated cloud cycles fill the severe new-write cap, and the import itself can go above it', async () => {
+  const { sqlite } = await createD1SQLite();
+  try {
+    sqlite.prepare('INSERT INTO users (clerk_id, email, email_verified, migration_status, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)')
+      .run('user_migrated', 'migrated@example.com', 'migrating', '2026-10-15', '2026-10-15');
+    const importCycle = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, migration_import, created_at, updated_at)
+      VALUES (?, 'user_migrated', 'cycle', '2026-10-15', '{}', '{}', 2, 1, 'created', 'updated')`);
+    for (let index = 0; index < 150; index += 1) assert.doesNotThrow(() => importCycle.run(`import-${index}`));
+    const newSevere = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+      VALUES ('new-severe', 'user_migrated', 'cycle', '2026-10-15', '{}', '{}', 2, 'created', 'updated')`);
+    assert.throws(() => newSevere.run(), /cloud_cycle_quota_reached/);
+    const newWinter = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+      VALUES ('new-winter', 'user_migrated', 'cycle', '2026-10-15', '{"workspaceId":"winter"}', '{}', 2, 'created', 'updated')`);
+    assert.doesNotThrow(() => newWinter.run());
+  } finally { sqlite.close(); }
+});
+
 /** Verifies cloud_cycles upsert, updateOnly guard, createdAt preservation, and quota triggers in SQLite. */
 function assertCloudCycleSqliteWrites(sqlite) {
   const workspaceSql = "COALESCE(json_extract(metadata_json, '$.workspaceId'), 'severe')";
@@ -902,7 +966,7 @@ function assertCloudCycleSqliteWrites(sqlite) {
     (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ? AND ${workspaceSql} = ?)
       OR (? = 0 AND NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0 AND ${workspaceSql} = ?) < ?)
+        AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND ${workspaceSql} = ?) < ?)
     ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
       metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
       payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
@@ -955,13 +1019,12 @@ test('D1 capacity and merge SQL execute against SQLite', async () => {
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, migration_import, created_at, updated_at)
       VALUES (?, 'user_migrating', 'cycle', '2026-10-15', '{}', '{}', 2, 1, 'created', 'updated')`);
     for (let index = 0; index < 101; index += 1) importCycle.run(`import-${index}`);
+    // Migrated rows count toward the new-write cap: a normal write is refused while the import itself is not.
     const concurrentNormalWrite = sqlite.prepare(`INSERT INTO cloud_cycles
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
       VALUES ('concurrent', 'user_migrating', 'cycle', '2026-10-15', '{}', '{}', 2, 'created', 'updated')`);
-    assert.doesNotThrow(() => concurrentNormalWrite.run());
-    const activeCycleWrite = sqlite.prepare("INSERT INTO cloud_cycles (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at) VALUES (?, 'user_migrating', 'cycle', '2026-10-15', '{}', '{}', 2, 'created', 'updated')");
-    for (let index = 0; index < 99; index += 1) activeCycleWrite.run(`active-${index}`);
-    assert.throws(() => activeCycleWrite.run('active-over-limit'), /cloud_cycle_quota_reached/);
+    assert.throws(() => concurrentNormalWrite.run(), /cloud_cycle_quota_reached/);
+    assert.doesNotThrow(() => importCycle.run('import-over-limit'));
 
     const metricInsert = sqlite.prepare(`INSERT INTO product_metric_events (event_id, event_date, installation_id, event_type, user_id)
       VALUES (?, ?, ?, ?, ?)`);
@@ -1077,6 +1140,16 @@ test('workflow awareness rejects invalid and over-quota writes and returns persi
   });
 });
 
+test('workflow awareness list does not expose another account records', async () => {
+  const db = new D1Mock();
+  db.workflowAwareness.set('other-user:private-cycle', { user_id: 'other-user', cycle_id: 'private-cycle', data_json: JSON.stringify(clientWorkflowRecord({ metadata: { cycleId: 'private-cycle' } })) });
+  await withClerkFetch(async () => {
+    const response = await call('/api/workflow-awareness', createEnv(db));
+    assert.equal(response.status, 200);
+    assert.deepStrictEqual((await response.json()).records, []);
+  });
+});
+
 const putWorkflowRecord = (db, record) => call('/api/workflow-awareness', createEnv(db), { method: 'PUT', body: { record } });
 
 test('workflow awareness accepts the client envelope and refuses envelope and metadata keys the Firestore rule rejects', async () => {
@@ -1180,6 +1253,24 @@ test('workflow awareness accepts maximum string lengths and refuses empty or ove
 });
 
 const putSettings = (db, settings) => call('/api/user/settings', createEnv(db), { method: 'PUT', body: { settings } });
+
+test('account settings and entitlement reads require sign-in and return only the signed-in account', async () => {
+  const db = new D1Mock();
+  db.settings.set('user_beta_test', JSON.stringify({ darkMode: true }));
+  db.settings.set('other-user', JSON.stringify({ darkMode: false }));
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false, billingStatus: 'canceled' }));
+  db.entitlements.set('other-user', JSON.stringify({ premiumActive: true, billingStatus: 'active' }));
+  await withClerkFetch(async () => {
+    for (const path of ['/api/user/settings', '/api/user/entitlement']) {
+      const denied = await call(path, createEnv(db), { authenticated: false });
+      assert.equal(denied.status, 401, path);
+    }
+    const settings = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await settings.json()).settings, { darkMode: true });
+    const entitlement = await call('/api/user/entitlement', createEnv(db));
+    assert.deepStrictEqual((await entitlement.json()).entitlement, { premiumActive: false, billingStatus: 'canceled' });
+  });
+});
 
 test('user settings refuse keys outside the Firestore settings allowlist and keep the stored document', async () => {
   const db = new D1Mock();
@@ -1349,6 +1440,22 @@ test('custom products validate IDs and support account-scoped CRUD with version 
   });
 });
 
+test('custom product writes refuse lapsed premium while reads and deletes remain available', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  await withClerkFetch(async () => {
+    assert.equal((await createProduct(env, hostedProduct())).status, 200);
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    assert.equal((await createProduct(env, hostedProduct({ id: 'second-product' }))).status, 403);
+    assert.equal((await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, updatedAt: '2026-10-02T00:00:00.000Z' }))).status, 403);
+    const listed = await call('/api/custom-products', env);
+    assert.equal(listed.status, 200);
+    assert.match(await listed.text(), /"product-1"/);
+    assert.equal((await call('/api/custom-products/product-1', env, { method: 'DELETE', body: { expectedVersion: 1 } })).status, 200);
+  });
+});
+
 test('custom product creation retries a concurrent slot collision', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
@@ -1357,6 +1464,31 @@ test('custom product creation retries a concurrent slot collision', async () => 
     const response = await createProduct(createEnv(db), hostedProduct({ id: 'race-product' }));
     assert.equal(response.status, 200);
     assert.equal(db.customProducts.get('user_beta_test:product-01')?.product_id, 'race-product');
+  });
+});
+
+test('production configuration lets Premium users create and edit custom products and refuses other users', async () => {
+  const production = parseJsonc(await readFile(new URL('./wrangler.production.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  const db = new D1Mock();
+  const env = { ...createEnv(db), CUSTOM_PRODUCTS_HOSTED_ENABLED: production.vars.CUSTOM_PRODUCTS_HOSTED_ENABLED };
+  await withClerkFetch(async () => {
+    assert.equal((await createProduct(env, hostedProduct())).status, 403);
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    assert.equal((await createProduct(env, hostedProduct())).status, 403);
+    assert.equal(db.customProducts.size, 0);
+
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+    const created = await createProduct(env, hostedProduct());
+    assert.equal(created.status, 200, await created.clone().text());
+    const updated = await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, label: 'Updated', updatedAt: '2026-10-02T00:00:00.000Z' }));
+    assert.equal(updated.status, 200, await updated.clone().text());
+
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    assert.equal((await patchProduct(env, 'product-1', 2, hostedProduct({ version: 3, label: 'Refused', updatedAt: '2026-10-03T00:00:00.000Z' }))).status, 403);
+    const listed = await call('/api/custom-products', env);
+    assert.equal(listed.status, 200);
+    assert.match(await listed.text(), /"Updated"/);
+    assert.equal((await call('/api/custom-products/product-1', env, { method: 'DELETE', body: { expectedVersion: 2 } })).status, 200);
   });
 });
 
@@ -1472,7 +1604,9 @@ test('billing checkout requires a configured public origin and builds a trusted 
     return Response.json({ url: 'https://checkout.stripe.test/session' });
   };
   try {
-    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: 'no_card' } });
+    assert.equal(new URLSearchParams(bodies[0]).has('payment_method_collection'), false);
+    assert.equal(new URLSearchParams(bodies[0]).has('subscription_data[trial_period_days]'), false);
     assert.equal(response.status, 200);
     assert.deepStrictEqual(await response.json(), { url: 'https://checkout.stripe.test/session' });
     assert.equal(urls.length, 1);
@@ -1483,6 +1617,260 @@ test('billing checkout requires a configured public origin and builds a trusted 
     assert.equal(unconfigured.status, 503);
     assert.equal(urls.length, 1);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('checkout refuses a new subscription while the account has a live one, pointing to Manage Subscription', async () => {
+  for (const billingStatus of ['active', 'trialing', 'past_due', 'paused', 'unpaid', 'incomplete']) {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_live', stripeSubscriptionId: 'sub_live', billingStatus, premiumActive: false }));
+    const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    const stripeCalls = [];
+    __test.clearAuthCache();
+    await withClerkFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, 409, `${billingStatus}: ${await response.clone().text()}`);
+      assert.match(await response.text(), /Manage Subscription/);
+    }, (url) => {
+      stripeCalls.push(url);
+      return Response.json({ url: 'https://checkout.stripe.test/session' });
+    });
+    assert.deepEqual(stripeCalls, [], billingStatus);
+  }
+});
+
+test('checkout still starts a subscription when the last one has ended or there is none', async () => {
+  for (const entitlement of [{ stripeCustomerId: 'cus_old', stripeSubscriptionId: 'sub_old', billingStatus: 'canceled' }, { stripeCustomerId: 'cus_old', billingStatus: 'incomplete_expired' }, null]) {
+    const db = new D1Mock();
+    if (entitlement) db.entitlements.set('user_beta_test', JSON.stringify(entitlement));
+    const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    await withClerkFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, 200, await response.clone().text());
+      assert.deepStrictEqual(await response.json(), { url: 'https://checkout.stripe.test/session' });
+    }, () => Response.json({ url: 'https://checkout.stripe.test/session' }));
+  }
+});
+
+test('trial Checkout asks Clerk users to verify an unverified email without calling Stripe', async () => {
+  const env = { ...createEnv(), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+  await withMockFetch(async () => {
+    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: 'no_card' } });
+    assert.equal(response.status, 403);
+    assert.match(await response.text(), /Verify your email/);
+  }, (url) => url.startsWith('https://api.clerk.com/v1/users/') ? Response.json({
+    primary_email_address_id: 'unverified',
+    email_addresses: [{ id: 'unverified', email_address: 'test@example.com', verification: { status: 'unverified' } }],
+  }) : undefined);
+});
+
+test('trial Checkout requires a verified Clerk email and forwards both card choices to Stripe', async () => {
+  for (const [choice, collection] of [['no_card', 'if_required'], ['with_card', 'always']]) {
+    const db = new D1Mock();
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (query) => {
+      if (!query.includes('premium_trials')) return originalPrepare(query);
+      const statement = sqlite.prepare(query);
+      return { bind: (...args) => ({
+        run: () => statement.run(...args),
+        all: () => ({ results: statement.all(...args) }),
+      }) };
+    };
+    const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    try {
+      await withClerkFetch(() => withStripeFetch(async () => {
+        const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(response.status, 200, await response.clone().text());
+        assert.equal(sqlite.prepare('SELECT started_subscription FROM premium_trials').get().started_subscription, null);
+        const trialId = sqlite.prepare('SELECT id FROM premium_trials').get().id;
+        const subscription = {
+          id: 'sub_trial', customer: 'cus_trial', status: 'trialing',
+          trial_end: Math.floor(Date.now() / 1000) + 30 * 86400,
+          metadata: { clerkId: 'user_beta_test', gfcTrial: trialId },
+        };
+        const now = Math.floor(Date.now() / 1000);
+        const event = (suffix, status, created) => ({
+          id: 'evt_trial_' + status, type: 'customer.subscription.' + suffix, created,
+          data: { object: { ...subscription, status } },
+        });
+        env.STRIPE_WEBHOOK_SECRET = 'whsec_trial';
+        assert.equal((await sendSignedStripeEvent(env, event('created', 'trialing', now))).status, 200);
+        assert.equal(sqlite.prepare('SELECT started_subscription FROM premium_trials').get().started_subscription, 'sub_trial');
+        assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).billingStatus, 'trialing');
+        assert.equal((await createProduct(env, hostedProduct())).status, 200);
+
+        assert.equal((await sendSignedStripeEvent(env, event('paused', 'paused', now + 1))).status, 200);
+        const paused = JSON.parse(db.entitlements.get('user_beta_test'));
+        assert.equal(paused.billingStatus, 'paused');
+        assert.equal(paused.premiumActive, false);
+        assert.equal(sqlite.prepare('SELECT stage FROM premium_trial_reminders').get().stage, 'paused');
+        assert.equal((await createProduct(env, hostedProduct({ id: 'second-product' }))).status, 403);
+        const listed = await call('/api/custom-products', env);
+        assert.equal(listed.status, 200);
+        assert.match(await listed.text(), /"product-1"/);
+
+        const repeated = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(repeated.status, 409);
+        assert.match(await repeated.text(), /already used/);
+
+      }, (_url, init) => {
+        const params = new URLSearchParams(init.body);
+        assert.equal(params.get('payment_method_collection'), collection);
+        assert.equal(params.get('subscription_data[trial_period_days]'), '30');
+        assert.equal(params.get('subscription_data[trial_settings][end_behavior][missing_payment_method]'), 'pause');
+        return Response.json({ url: 'https://checkout.stripe.test/session' });
+      }));
+    } finally { sqlite.close(); }
+  }
+});
+
+test('trial Checkout does not start a second subscription for a past_due account', async () => {
+  for (const choice of ['no_card', 'with_card']) {
+    const db = new D1Mock();
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (query) => {
+      if (!query.includes('premium_trials')) return originalPrepare(query);
+      const statement = sqlite.prepare(query);
+      return { bind: (...args) => ({
+        run: () => statement.run(...args),
+        all: () => ({ results: statement.all(...args) }),
+      }) };
+    };
+    db.entitlements.set('user_beta_test', JSON.stringify({
+      stripeCustomerId: 'cus_past_due', stripeSubscriptionId: 'sub_past_due', billingStatus: 'past_due', premiumActive: false,
+    }));
+    const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    const stripeCalls = [];
+    __test.clearAuthCache();
+    try {
+      await withClerkFetch(() => withStripeFetch(async () => {
+        const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(response.status, 409, await response.clone().text());
+        assert.match(await response.text(), /Manage Subscription/);
+        assert.equal(stripeCalls.some((url) => url.endsWith('/checkout/sessions')), false);
+        assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM premium_trials').get().count, 0);
+      }, (url, init) => {
+        stripeCalls.push(url);
+        if (init?.method === 'GET' && url.endsWith('/subscriptions/sub_past_due')) {
+          return Response.json({ id: 'sub_past_due', customer: 'cus_past_due', status: 'past_due' });
+        }
+        assert.fail(`Unexpected Stripe call ${init?.method || 'GET'} ${url}`);
+      }));
+    } finally { sqlite.close(); }
+  }
+});
+
+const trialSqlite = async (db) => {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (query) => {
+    if (!query.includes('premium_trials')) return originalPrepare(query);
+    const statement = sqlite.prepare(query);
+    return { bind: (...args) => ({
+      run: () => statement.run(...args),
+      all: () => ({ results: statement.all(...args) }),
+    }) };
+  };
+  return sqlite;
+};
+
+test('billing portal trial card treats a subscription Stripe no longer has as no trial', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_gone', billingStatus: 'trialing' }));
+  const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', PREMIUM_TRIAL_ENABLED: 'true' };
+  await withClerkFetch(() => withStripeFetch(async () => {
+    const response = await call('/api/billing/portal', env, { method: 'POST', body: { trialCard: true } });
+    assert.equal(response.status, 400, await response.clone().text());
+    assert.match(await response.text(), /No trial is available/);
+  }, () => Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 })));
+});
+
+test('billing portal trial card answers 502 when Stripe refuses the card setup session', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_trial', billingStatus: 'trialing' }));
+  const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', PREMIUM_TRIAL_ENABLED: 'true' };
+  const trialEnd = Math.floor(Date.now() / 1000) + 7 * 86400;
+  await withClerkFetch(() => withStripeFetch(async () => {
+    const response = await call('/api/billing/portal', env, { method: 'POST', body: { trialCard: true } });
+    assert.equal(response.status, 502, await response.clone().text());
+    assert.deepStrictEqual(await response.json(), { error: 'Unable to start checkout with Stripe.' });
+  }, (url, init) => {
+    if (init?.method === 'GET' && url.endsWith('/subscriptions/sub_trial')) {
+      return Response.json({ id: 'sub_trial', customer: 'cus_trial', status: 'trialing', currency: 'usd', trial_end: trialEnd, metadata: { gfcTrial: 'trial-1' } });
+    }
+    if (url.endsWith('/checkout/sessions')) {
+      return Response.json({ error: { code: 'parameter_invalid_empty', message: 'Invalid setup session' } }, { status: 400 });
+    }
+    assert.fail(`Unexpected Stripe call ${init?.method || 'GET'} ${url}`);
+  }));
+});
+
+test('a failed paused-trial reminder queue does not fail the Stripe entitlement webhook', async () => {
+  const db = new D1Mock();
+  const sqlite = await trialSqlite(db);
+  let queueAttempts = 0;
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (query) => {
+    if (query.includes('premium_trial_reminders')) {
+      queueAttempts += 1;
+      throw new Error('no such table: premium_trial_reminders');
+    }
+    return originalPrepare(query);
+  };
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_trial', billingStatus: 'trialing', premiumActive: false }));
+  const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_WEBHOOK_SECRET: 'whsec_trial' };
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_trial_paused_reminder', type: 'customer.subscription.updated', created: now,
+      data: { object: {
+        id: 'sub_trial', customer: 'cus_trial', status: 'paused', currency: 'usd', trial_end: now + 30 * 86400,
+        metadata: { clerkId: 'user_beta_test', gfcTrial: 'trial-1' },
+      } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).billingStatus, 'paused');
+    assert.equal(queueAttempts, 1);
+  } finally { sqlite.close(); }
+});
+
+const returningTrialParams = async (trial) => {
+  const db = new D1Mock();
+  const sqlite = await trialSqlite(db);
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_returning', billingStatus: 'canceled', premiumActive: false }));
+  const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+  const sent = [];
+  __test.clearAuthCache();
+  try {
+    await withClerkFetch(() => withStripeFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial } });
+      assert.equal(response.status, 200, await response.clone().text());
+    }, (url, init) => {
+      assert.match(url, /\/checkout\/sessions$/);
+      sent.push(init.body);
+      return Response.json({ id: 'cs_returning', url: 'https://checkout.stripe.test/session', status: 'open' });
+    }));
+  } finally { sqlite.close(); }
+  assert.equal(sent.length, 1);
+  return new URLSearchParams(sent[0]);
+};
+
+test('card trial Checkout reuses a returning account Stripe customer', async () => {
+  const params = await returningTrialParams('with_card');
+  assert.equal(params.get('customer'), 'cus_returning');
+  assert.equal(params.has('customer_email'), false);
+});
+
+test('no-card trial Checkout never attaches a customer whose saved card could be charged', async () => {
+  const params = await returningTrialParams('no_card');
+  assert.equal(params.has('customer'), false);
+  assert.equal(params.has('customer_email'), true);
 });
 
 test('admin metrics validates the allowlist window and aggregates the requested window', async () => {
@@ -2501,6 +2889,45 @@ test('beta Worker request measurements report response status and duration witho
   assert.doesNotMatch(String(recorder.calls[0].init.body), /test@example\.com|user_beta_test|cus_123456|sub_[A-Za-z0-9]+/);
 });
 
+/** Sends one request through the Worker and returns its response, its single request transaction's tags, and every captured envelope body. */
+const measuredRequest = async (url, init = {}) => {
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts();
+  const pendingDeliveries = [];
+  const ctx = { waitUntil: (promise) => pendingDeliveries.push(promise) };
+  let response;
+  try {
+    response = await worker.fetch(new Request(url, init), env, ctx);
+    await Promise.all(pendingDeliveries);
+  } finally { recorder.restore(); }
+  const transactions = recorder.calls.map((call) => parseSentryEnvelope(call.init.body)).filter(({ item }) => item.type === 'transaction');
+  assert.equal(transactions.length, 1, 'every API request sends exactly one request measurement');
+  return { response, tags: transactions[0].payload.tags, bodies: recorder.calls.map((call) => String(call.init.body)) };
+};
+
+test('request measurements tag the matched route pattern and mark health checks', async () => {
+  const health = await measuredRequest('https://beta.gfcweather.com/api/health?probe=1');
+  assert.equal(health.tags.route, 'GET /api/health');
+  assert.equal(health.tags.health_check, 'yes');
+
+  const billing = await measuredRequest('https://beta.gfcweather.com/api/billing/config');
+  assert.equal(billing.tags.route, 'GET /api/billing/config');
+  assert.equal(billing.tags.health_check, 'no');
+});
+
+test('request measurement route tags never carry IDs, query strings, or unknown raw paths', async () => {
+  const idRequest = await measuredRequest('https://beta.gfcweather.com/api/cloud-cycles/secret-cycle-123?token=abc');
+  assert.equal(idRequest.response.status, 401);
+  assert.equal(idRequest.tags.route, 'GET /api/cloud-cycles/:id');
+  assert.equal(idRequest.tags.health_check, 'no');
+  for (const body of idRequest.bodies) assert.ok(!/secret-cycle-123|token=abc/.test(body), 'envelope must not carry the ID or query string');
+
+  const unknown = await measuredRequest('https://beta.gfcweather.com/api/not-a-route/secret-probe-9');
+  assert.equal(unknown.tags.route, 'unknown');
+  assert.equal(unknown.tags.health_check, 'no');
+  for (const body of unknown.bodies) assert.ok(!/secret-probe-9/.test(body), 'envelope must not carry an unknown raw path');
+});
+
 test('beta Worker Sentry reporting errors do not change the API response', async () => {
   const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
   const originalFetch = globalThis.fetch;
@@ -3317,6 +3744,66 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   assert.equal(bucketReads, 0);
 });
 
+test('daily cleanup reports a missing reminder delivery migration and still runs retention', async () => {
+  const steps = [];
+  const db = {
+    prepare(query) {
+      if (query.includes('INSERT INTO premium_trial_reminders')) {
+        return { bind: () => ({ run: async () => { steps.push('queue'); } }) };
+      }
+      if (query.includes("delivery_status = 'pending'")) {
+        steps.push('delivery');
+        throw new Error('no such column: delivery_status');
+      }
+      return { run: async () => { steps.push('retention'); } };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    PUBLIC_ORIGIN: 'https://gfcweather.com',
+    PREMIUM_TRIAL_ENABLED: 'true',
+    PREMIUM_TRIAL_EMAIL: { send: async () => {} },
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  } finally { recorder.restore(); }
+  assert.deepEqual(steps, ['queue', 'delivery', 'retention', 'retention']);
+  assertSentryReport(recorder.calls, 'scheduled-trial-reminder-delivery-failed');
+});
+
+test('with the trial flag off the daily job queues and sends no trial reminders', async () => {
+  const queries = [];
+  const sent = [];
+  const db = {
+    prepare(query) {
+      queries.push(query);
+      return { bind: () => ({ run: async () => ({}) }), run: async () => ({}), all: async () => ({ results: [] }) };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    PUBLIC_ORIGIN: 'https://gfcweather.com',
+    PREMIUM_TRIAL_EMAIL: { send: async (message) => { sent.push(message); } },
+  };
+  delete env.PREMIUM_TRIAL_ENABLED;
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  assert.equal(queries.some((query) => query.includes('premium_trial')), false);
+  assert.deepEqual(sent, []);
+  assert.ok(queries.some((query) => query.includes('DELETE FROM product_metric_events')));
+});
+
+test('the billing config omits the trial flag while it is off', async () => {
+  const env = createEnv();
+  delete env.PREMIUM_TRIAL_ENABLED;
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), env);
+  assert.equal(response.status, 200);
+  assert.equal('premiumTrialEnabled' in (await response.json()), false);
+});
+
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
   const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
   const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
@@ -3807,4 +4294,21 @@ test('desktop sign-in ticket treats a Clerk reply without a token as a failure',
     const response = await call('/api/desktop/sign-in-ticket', env, { method: 'POST' });
     assert.equal(response.status, 502);
   });
+});
+
+test('migrated accounts awaiting verification can subscribe unless they carried a subscription', async () => {
+  const cases = [
+    { entitlement: { billingStatus: 'pending_verification', stripeCustomerId: null, stripeSubscriptionId: null, pendingStripeSync: false }, status: 200 },
+    { entitlement: { billingStatus: 'pending_verification', stripeCustomerId: 'cus_old', stripeSubscriptionId: 'sub_old', pendingStripeSync: false }, status: 409 },
+  ];
+  for (const { entitlement, status } of cases) {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify(entitlement));
+    const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    await withClerkFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, status, `${entitlement.stripeSubscriptionId}: ${await response.clone().text()}`);
+    }, () => Response.json({ url: 'https://checkout.stripe.test/session' }));
+  }
 });

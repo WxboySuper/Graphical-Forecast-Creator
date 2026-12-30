@@ -1,8 +1,8 @@
 /**
  * Year in Forecasting route (`/year-in-forecasting`), gated behind the `yearInForecasting` flag.
  *
- * Signed-out visitors and signed-in users with fewer than `PERSONAL_RECAP_MIN_FORECASTS` forecasts
- * this year get the generic recap (`GenericYearView`). Signed-in users with enough forecasts get the
+ * Signed-out visitors and signed-in users with no saved activity yet
+ * get the generic recap (`GenericYearView`). Signed-in users with any saved activity get the
  * personal stage experience from `useYearRecapData`, which is the single data-source seam. Loading,
  * auth-disabled, auth-error, and data-error states keep their own gates. Assets, journey state,
  * keyboard, gestures, and the view live in focused sibling modules.
@@ -27,7 +27,6 @@ import { useYearRecapData } from './useYearRecapData';
 import { AuthDisabledPrompt, AuthErrorPrompt, RecapErrorPrompt, RecapLoadingPrompt } from './YearRecapGate';
 import { YearExperienceView } from './YearExperienceView';
 import { GenericYearView } from './GenericYearView';
-import { PERSONAL_RECAP_MIN_FORECASTS } from './genericData';
 import './yearInForecasting.css';
 
 interface YearRecapStageProps {
@@ -148,8 +147,7 @@ const YearRecapStage: React.FC<YearRecapStageProps> = ({ initial, dataSet, data,
 
 /**
  * Signed-in recap controller: owns the data seam. Loading and data-error states keep their gates;
- * no history, or fewer than `PERSONAL_RECAP_MIN_FORECASTS` forecasts, shows the generic recap with
- * forecast calls to action. Only a ready personal recap mounts the stage and its map assets.
+ * an account with no readable data shows the generic recap with forecast calls to action. Only a ready personal recap mounts the stage and its map assets.
  */
 const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   const [initial] = useState(readInitialParams);
@@ -160,7 +158,6 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   if (source.status === 'signed-out') return <GenericYearView motionForced={readInitialParams().motionForced} />;
   if (source.status === 'empty') return <GenericYearView signedIn motionForced={initial.motionForced} />;
   if (source.status === 'error') return <RecapErrorPrompt />;
-  if (source.data.forecastCount < PERSONAL_RECAP_MIN_FORECASTS) return <GenericYearView signedIn motionForced={initial.motionForced} />;
   return (
     <YearRecapStage
       initial={initial}
@@ -179,7 +176,7 @@ const YearInForecastingPage: React.FC = () => {
   if (status === 'error') return <AuthErrorPrompt />;
   if (status === 'disabled') return <AuthDisabledPrompt />;
   if (status !== 'signed_in' || !user) return <GenericYearView motionForced={readInitialParams().motionForced} />;
-  return <YearRecapExperience userId={user.uid} />;
+  return <YearRecapExperience key={user.uid} userId={user.uid} />;
 };
 
 export default YearInForecastingPage;

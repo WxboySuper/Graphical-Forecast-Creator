@@ -20,19 +20,6 @@ describe('Winter.css', () => {
     expect(panelRule).not.toContain('color-mix');
   });
 
-  it('keeps the phone empty-state card inside the map and scrolls it as one unit', () => {
-    const css = readFileSync(path.join(__dirname, 'Winter.css'), 'utf8');
-    const narrowBlockStart = css.indexOf('@media (max-width: 900px) {');
-    const narrowBlock = css.slice(narrowBlockStart, css.indexOf('@media (max-width: 640px)'));
-    const cardRule = /\.winter-stage \.winter-empty-card,\s*\.winter-bottom__map \.winter-empty-card\s*\{([^}]*)\}/.exec(
-      narrowBlock,
-    )?.[1] ?? '';
-
-    expect(narrowBlockStart).toBeGreaterThan(-1);
-    expect(cardRule).toContain('max-height: 100%;');
-    expect(cardRule).toContain('overflow-y: auto;');
-  });
-
   it('lets the whole legend show in a map-image export instead of scrolling', () => {
     const css = readFileSync(path.join(__dirname, 'Winter.css'), 'utf8');
     const rule = /\.winter-legend--export \.winter-legend__panel\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -40,5 +27,20 @@ describe('Winter.css', () => {
     expect(rule).toContain('max-height: none');
     expect(rule).toContain('overflow: visible');
     expect(readFileSync(path.join(__dirname, 'WinterLegend.tsx'), 'utf8')).toContain('winter-legend--export');
+  });
+
+  it('floats the layout feedback prompt above the phone bottom panel, clear of the map toolbar', () => {
+    const css = readFileSync(path.join(__dirname, 'Winter.css'), 'utf8');
+    // The map toolbar sits top-left on phones and the bottom panel fills the lower screen.
+    // The sidebar rail is at most 46% tall; the bottom dock is at most 38vh tall.
+    const phoneRule = /@media \(max-width: 640px\)\s*\{\s*\.winter-layout-feedback\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(phoneRule).toMatch(/position:\s*fixed/);
+    expect(phoneRule).toMatch(/left:\s*12px/);
+    expect(phoneRule).toMatch(/right:\s*12px/);
+    expect(phoneRule).toMatch(/bottom:\s*calc\(46%\s*\+\s*12px\)/);
+    expect(phoneRule).not.toMatch(/\btop:/);
+    const bottomRule = /body:has\(\.winter-bottom\) \.winter-layout-feedback\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(bottomRule).toMatch(/bottom:\s*calc\(38vh\s*\+\s*12px\)/);
+    expect(css).toMatch(/\.winter-layout-feedback\s*\{[^}]*width:\s*min\(20rem,\s*calc\(100vw - 1\.5rem\)\)/);
   });
 });

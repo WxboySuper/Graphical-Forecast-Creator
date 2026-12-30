@@ -161,9 +161,6 @@ function firstStripeLookup(database, sql, params) {
 }
 
 function firstRecordCounts(database, sql, params) {
-  if (sql.startsWith('SELECT COUNT(*) AS count FROM cloud_cycles')) {
-    return { count: [...database.cloudCycles.values()].filter((row) => row.user_id === params[0] && row.migration_import !== 1).length };
-  }
   if (sql.startsWith('SELECT COUNT(*) AS count FROM workflow_awareness')) {
     return { count: [...database.workflowAwareness.values()].filter((row) => row.user_id === params[0] && row.migration_import !== 1).length };
   }
@@ -477,7 +474,7 @@ function isMissingUpdateOnlyCloudCycle(sql, previous, params) {
 function cloudCycleQuotaExceeded({ db, sql, userId, metadataJson, previous, params }) {
   if (!sql.includes('SELECT ?') || previous) return false;
   const workspaceId = mockCloudCycleWorkspace({ metadata_json: metadataJson });
-  const count = [...db.cloudCycles.values()].filter((row) => row.user_id === userId && row.migration_import !== 1
+  const count = [...db.cloudCycles.values()].filter((row) => row.user_id === userId
     && mockCloudCycleWorkspace(row) === workspaceId).length;
   // The quota is the final bind: [..., userId, workspaceId, quota].
   return count >= params.at(-1);

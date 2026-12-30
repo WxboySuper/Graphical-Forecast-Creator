@@ -65,6 +65,38 @@ describe('AccountBillingCard checkout', () => {
   });
 });
 
+describe('AccountBillingCard while entitlement loads', () => {
+  it('shows a loading plan label and no Free plan claim, upgrade, or trial buttons', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      entitlementStatus: 'loading',
+      premiumTrialEnabled: true,
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText('Free Plan')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading plan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /upgrade/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /start/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('$0')).not.toBeInTheDocument();
+  });
+
+  it('shows the Free plan and upgrade buttons once entitlement has loaded', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      entitlementStatus: 'free',
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('Free Plan')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /upgrade annual/i })).toBeEnabled();
+  });
+});
+
 describe('AccountBillingCard cancellation', () => {
   it('shows the plan as canceling and the date access ends', () => {
     mockUseEntitlement.mockReturnValue({
@@ -117,5 +149,121 @@ describe('AccountBillingCard cancellation', () => {
     render(<AccountBillingCard />);
 
     expect(screen.queryByText(/Cancels on/)).not.toBeInTheDocument();
+  });
+});
+
+describe('AccountBillingCard trial', () => {
+  it('keeps the trial choices hidden while the flag is off', () => {
+    mockUseEntitlement.mockReturnValue({ ...baseEntitlement, premiumTrialEnabled: false });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText(/try premium free/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /upgrade monthly/i })).toBeEnabled();
+  });
+
+  it.each([
+    ['Start without a card', 'no_card'],
+    ['Start and add a card', 'with_card'],
+  ])('starts the selected trial checkout from %s', async (label, choice) => {
+    const openCheckout = jest.fn().mockResolvedValue(undefined);
+    mockUseEntitlement.mockReturnValue({ ...baseEntitlement, premiumTrialEnabled: true, openCheckout });
+
+    render(<AccountBillingCard />);
+    fireEvent.click(screen.getByRole('button', { name: label }));
+
+    await waitFor(() => expect(openCheckout).toHaveBeenCalledWith('monthly', choice));
+  });
+
+  it('keeps standard subscription management on the portal even after a trial pauses', async () => {
+    const openBillingPortal = jest.fn().mockResolvedValue(undefined);
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement, premiumTrialEnabled: true, openBillingPortal,
+      billingStatus: 'paused', stripeCustomerId: 'cus_trial', trialEnd: new Date('2026-12-20T12:00:00Z'),
+    });
+
+    render(<AccountBillingCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Subscription' }));
+    await waitFor(() => expect(openBillingPortal).toHaveBeenNthCalledWith(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a card and resume' }));
+    await waitFor(() => expect(openBillingPortal).toHaveBeenNthCalledWith(2, true));
+  });
+});
+
+describe('AccountBillingCard live subscription', () => {
+  it('shows the Manage Subscription message when checkout refuses a second subscription', async () => {
+    const message = 'You already have a subscription. Open Manage Subscription to change it.';
+    const openCheckout = jest.fn().mockRejectedValue(new Error(message));
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      billingStatus: 'past_due',
+      stripeCustomerId: 'cus_live',
+      openCheckout,
+    });
+
+    render(<AccountBillingCard />);
+    fireEvent.click(screen.getByRole('button', { name: /upgrade monthly/i }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /manage subscription/i })).toBeInTheDocument();
+  });
+});
+
+describe('AccountBillingCard for a migrated account', () => {
+  it('shows active instead of the internal verification status', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement, premiumActive: true, billingStatus: 'pending_verification', openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText('pending_verification')).not.toBeInTheDocument();
+    expect(screen.getByText('active')).toBeInTheDocument();
+  });
+});
+
+describe('AccountBillingCard trial offer collapsing', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('folds the offer, remembers it on the next visit, and opens again', () => {
+    mockUseEntitlement.mockReturnValue({ ...baseEntitlement, premiumTrialEnabled: true, openCheckout: jest.fn() });
+    const heading = () => screen.getByRole('button', { name: 'Try Premium free for one month' });
+    const { unmount } = render(<AccountBillingCard />);
+
+    fireEvent.click(heading());
+    expect(screen.queryByRole('button', { name: 'Start without a card' })).not.toBeInTheDocument();
+
+    unmount();
+    render(<AccountBillingCard />);
+    expect(heading()).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(heading());
+    expect(screen.getByRole('button', { name: 'Start without a card' })).toBeInTheDocument();
+  });
+});
+
+describe('AccountBillingCard included versus paid Premium', () => {
+  const premium = { ...baseEntitlement, premiumActive: true, planInterval: 'monthly', openCheckout: jest.fn() };
+
+  it('marks granted Premium as included, with no price', () => {
+    mockUseEntitlement.mockReturnValue({ ...premium, effectiveSource: 'beta_override', billingStatus: 'pending_verification' });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('Included Premium')).toBeInTheDocument();
+    expect(screen.getByText('Included')).toBeInTheDocument();
+    expect(screen.queryByText('Premium Monthly')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['stripe', 'active'],
+    ['beta_override', 'past_due'],
+  ])('keeps the plan and price for a subscription (%s, %s)', (effectiveSource, billingStatus) => {
+    mockUseEntitlement.mockReturnValue({ ...premium, effectiveSource, billingStatus });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('Premium Monthly')).toBeInTheDocument();
+    expect(screen.getByText('$3/month')).toBeInTheDocument();
   });
 });

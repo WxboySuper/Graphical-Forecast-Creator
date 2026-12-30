@@ -20,6 +20,9 @@ jest.mock("../billing/EntitlementProvider", () => ({
 jest.mock("../metrics/useUserMetrics", () => ({
   useUserMetrics: jest.fn(),
 }));
+jest.mock("../hooks/useCloudCycles", () => ({
+  useCloudCycles: jest.fn(),
+}));
 
 const mockUseAuth = jest.requireMock("../auth/AuthProvider")
   .useAuth as jest.Mock;
@@ -27,11 +30,14 @@ const mockUseEntitlement = jest.requireMock("../billing/EntitlementProvider")
   .useEntitlement as jest.Mock;
 const mockUseUserMetrics = jest.requireMock("../metrics/useUserMetrics")
   .useUserMetrics as jest.Mock;
+const mockUseCloudCycles = jest.requireMock("../hooks/useCloudCycles")
+  .useCloudCycles as jest.Mock;
 let store: ReturnType<typeof configureStore>;
 
 describe("AccountPage", () => {
   beforeEach(() => {
     localStorage.clear();
+    mockUseCloudCycles.mockReturnValue({ cycles: [{ id: "a" }, { id: "b" }, { id: "c" }], loading: false, error: null });
     mockUseEntitlement.mockReturnValue({
       entitlementStatus: "free",
       premiumActive: false,
@@ -174,8 +180,8 @@ describe("AccountPage", () => {
       </BrowserRouter>,
     );
 
-    expect(screen.getAllByText("alex@example.com")).toHaveLength(2);
-    expect(screen.getAllByText("Google")).toHaveLength(2);
+    expect(screen.getAllByText("alex@example.com")).toHaveLength(1);
+    expect(screen.getAllByText("Google")).toHaveLength(1);
     expect(screen.getByDisplayValue("Alex")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "contact@gfcweather.com" })).toHaveAttribute("href", "mailto:contact@gfcweather.com");
     expect(
@@ -219,7 +225,7 @@ describe("AccountPage", () => {
       </BrowserRouter>,
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/No saved GFC data was found/);
+    expect(screen.getByRole("status")).toHaveTextContent(/No saved GFC data was found/);
     expect(screen.getByRole("button", { name: /Sign Out/i })).toBeInTheDocument();
   });
 
@@ -304,7 +310,7 @@ describe("AccountPage", () => {
     expect(screen.getByText(/\$30\/year/i)).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Premium is currently being granted through the beta override path/i,
+        /Premium is included on your account/i,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/No activity yet/i)).toBeInTheDocument();
@@ -572,5 +578,33 @@ describe("AccountPage", () => {
 
     expect(deleteAccount).toHaveBeenCalledWith("secret123");
     expect(await screen.findByRole("alert")).toHaveTextContent("Deletion unavailable");
+  });
+
+  test.each([
+    { name: "counts the saves that exist", result: { cycles: [{ id: "a" }, { id: "b" }, { id: "c" }], loading: false, error: null }, shown: "3" },
+    { name: "waits for the list", result: { cycles: [], loading: true, error: null }, shown: "Loading..." },
+    { name: "does not claim zero when the list fails", result: { cycles: [], loading: false, error: "boom" }, shown: "Unavailable" },
+  ])("Cloud saves $name", ({ result, shown }) => {
+    mockUseCloudCycles.mockReturnValue(result);
+    mockUseAuth.mockReturnValue({
+      hostedAuthEnabled: true,
+      status: "signed_in",
+      settingsSyncStatus: "synced",
+      user: { email: "alex@example.com", displayName: "Alex", providerData: [] },
+      syncedSettings: { defaultForecasterName: "Alex" },
+      error: null,
+      signOutUser: jest.fn(),
+      updateSyncedSettings: jest.fn(),
+    });
+
+    render(
+      <BrowserRouter>
+        <Provider store={store}>
+          <AccountPage />
+        </Provider>
+      </BrowserRouter>,
+    );
+
+    expect(screen.getByRole("region", { name: "Account totals" })).toHaveTextContent(`Cloud saves${shown}`);
   });
 });

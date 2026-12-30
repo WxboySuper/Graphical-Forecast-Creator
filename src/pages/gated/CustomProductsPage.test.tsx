@@ -128,7 +128,7 @@ describe('CustomProductsPage', () => {
     const customProducts = result({ products: [product], useProduct: jest.fn().mockReturnValue({ id: 'layer-1' }) });
     mockUseCustomProducts.mockReturnValue(customProducts);
     const originalTarget = globalThis.__GFC_BUILD_TARGET__;
-    globalThis.__GFC_BUILD_TARGET__ = 'production';
+    globalThis.__GFC_BUILD_TARGET__ = 'staging';
 
     try {
       render(<MemoryRouter><CustomProductsPage /></MemoryRouter>);

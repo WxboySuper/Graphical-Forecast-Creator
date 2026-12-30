@@ -1,10 +1,13 @@
+import { PersonalCoverScene, ForecastCountScene, TeaseScene, DaysScene, PeakScene, StreakScene, AccountScene } from './PersonalScenes';
+import { CalendarScene, GradeSpreadScene, GradeTrendScene } from './PersonalCharts';
+import { FootprintScene } from './FootprintScene';
 /** Picks the view for the active scene and wraps it in the keyed scene section. */
 import type { ComponentType, ReactNode } from 'react';
 import CardScene from './CardScene';
 import type { YearCopy, Voice } from './copy';
 import type { YearInForecastingData } from './fixtures';
 import { HazardScene, RhythmScene } from './GuessScenes';
-import { ConvectiveScene, CoverScene, GradedScene, TitleScene, VolumeScene } from './InfoScenes';
+import { ConvectiveScene, GradedScene, TitleScene } from './InfoScenes';
 import type { BaseMapPaths } from './mapProjection';
 import { JourneyScene, SplitScene } from './MapScenes';
 import type { DerivedYear } from './model';
@@ -12,8 +15,10 @@ import type { SceneId } from './scenes';
 import type { SceneProps } from './sceneTypes';
 
 const PLAIN_SCENES: Partial<Record<SceneId, ComponentType<SceneProps>>> = {
-  cover: CoverScene,
-  volume: VolumeScene,
+  cover: PersonalCoverScene,
+  tease: TeaseScene, calendar: CalendarScene, peak: PeakScene, days: DaysScene,
+  streak: StreakScene, gradeSpread: GradeSpreadScene, gradeTrend: GradeTrendScene, account: AccountScene,
+  volume: ForecastCountScene,
   graded: GradedScene,
   convective: ConvectiveScene,
   title: TitleScene,
@@ -59,6 +64,7 @@ const pickScene = ({
 }): ReactNode => {
   const PlainScene = PLAIN_SCENES[sceneId];
   if (PlainScene) return <PlainScene {...sceneProps} />;
+  if (sceneId === 'footprint') return <FootprintScene {...sceneProps} map={props.map} />;
   if (sceneId === 'rhythm') return <RhythmScene {...sceneProps} onHighlight={props.onHighlight} />;
   if (sceneId === 'journey') {
     return (

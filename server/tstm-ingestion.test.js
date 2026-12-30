@@ -468,15 +468,25 @@ describe('tstm-ingestion', () => {
 
     it('starts and stops without error', async () => {
       const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
+      const logged = [];
+      const log = { info(...args) { logged.push(args); }, error(...args) { logged.push(args); } };
       const runGenerator = async () => SAMPLE_CACHE_DATA;
+      // Each candidate run logs once, after its cache write finishes. Only the immediate tick runs
+      // because the interval is long, so this is the only cycle that can write.
+      const expectedLogs = computeCandidateRuns(Date.now()).length;
 
-      const stop = startIngestionLoop({ env, runGenerator, intervalMs: 50 });
+      const stop = startIngestionLoop({ env, runGenerator, intervalMs: 60000, log });
       assert.equal(typeof stop, 'function');
 
-      // Give the loop a chance to tick, then verify stop returns without throwing.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
       stop();
+
+      // stop() does not wait for a cycle already in flight. Wait for its log lines so its
+      // writes finish before afterEach removes the folder, which otherwise fails with ENOTEMPTY.
+      const deadline = Date.now() + 2000;
+      while (logged.length < expectedLogs && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.ok(logged.length >= expectedLogs, `expected ${expectedLogs} cycle log lines, got ${logged.length}`);
     });
 
     it('logs a rejected cycle and keeps ticking instead of leaving an unhandled rejection', async () => {
