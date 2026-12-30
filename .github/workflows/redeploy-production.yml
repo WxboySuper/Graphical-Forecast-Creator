@@ -32,12 +32,13 @@ jobs:
             *) echo "::error::Run this from a stable branch, not $GITHUB_REF."; exit 1 ;;
           esac
           VERSION=$(node -p "require('./package.json').version")
-          if ! git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::v$VERSION has not been released. Use Release | Stable."
+          TAG=$(node --input-type=module -e "import { stableReleaseTagForVersion } from './scripts/lib/stable-release-tag.mjs'; console.log(stableReleaseTagForVersion(process.argv[1]))" "$VERSION")
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::$TAG has not been released. Use Release | Stable."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Redeploying v$VERSION at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Redeploying $TAG at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Deploy production Clerk+D1 Worker
