@@ -67,6 +67,7 @@ The `production-promote` environment currently has no environment secrets, while
 | `prepare-stable-promotion.yml` | Promotion PR into `main` | `source_ref=main`, `version=auto` |
 | `bootstrap-stable-release.yml` | Create `stable/X.x` at the approved main commit | |
 | `release-stable.yml` | Manually create a stable/hotfix release after a clean final audit; publishing triggers production deploy | `line=auto` or `N.x`, `dry_run`, optional `previous_tag`, `baseline_ref`, `auth_backend` (`firebase` default; `clerk-d1` is refused until cutover (#1914) sets the production hostname, then calls `deploy-production-clerk-d1.yml` as `deploy_clerk_d1`, which holds the `production-promote` gate) |
+| `redeploy-production.yml` | Ship the current stable head again with no version bump, for small production fixes. Run from the stable branch; needs `production-promote` approval | none (`gh workflow run redeploy-production.yml --ref stable/3.x`) |
 | `deploy-main-to-vps.yml` | Preflight tests/builds, then gated production Worker frontend and VPS API deploy; optional VPS frontend for rollback | `ref=auto` selects the highest stable branch; approval remains before mutation |
 | `backport.yml` | `backport-2.x` label -> PR against `stable/2.x`; conflicts create a draft PR | PR number and optional line for manual runs |
 | `opencode-changelog-audit.yml` | Changelog vs code audit (weekly + release preflight; stateless, baseline = last release tag or `baseline_ref`) | `baseline_ref` bounds range |
