@@ -98,7 +98,8 @@ async function createShareLink(request, env, userId) {
     created_at: now.toISOString(),
     expires_at: new Date(now.getTime() + SHARE_LINK_LIFETIME_MS).toISOString(),
   };
-  await env.DB.prepare('DELETE FROM share_links WHERE user_id = ? AND expires_at <= ?').bind(userId, row.created_at).run();
+  await env.DB.prepare('DELETE FROM share_links WHERE user_id = ? AND (expires_at <= ? OR disabled_at IS NOT NULL)')
+    .bind(userId, row.created_at).run();
   try {
     await env.DB.prepare(`INSERT INTO share_links (id, user_id, display_name, cycle_date, days_json, snapshot_json, created_at, expires_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -113,7 +114,7 @@ async function createShareLink(request, env, userId) {
 
 async function listShareLinks(env, userId) {
   const { results } = await env.DB.prepare(`SELECT id, cycle_date, days_json, created_at, expires_at FROM share_links
-    WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC`).bind(userId, new Date().toISOString()).all();
+    WHERE user_id = ? AND disabled_at IS NULL AND expires_at > ? ORDER BY created_at DESC`).bind(userId, new Date().toISOString()).all();
   return json({ links: results.map(linkSummary), limit: MAX_ACTIVE_SHARE_LINKS });
 }
 
