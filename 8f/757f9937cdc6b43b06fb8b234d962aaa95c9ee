@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_ca61c332ca4843::t_6bc9794e9d297b 10-13
+package.json
+  s_1dd59cc88d6561::t_9ca5f4329fb721 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f757f9937cdc6b43b06fb8b234d962aaa95c9ee",
+  "prompts": {},
+  "sessions": {
+    "s_1dd59cc88d6561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb4b525e-39b6-4d89-b8d9-b226664fed13",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ca61c332ca4843": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc712a5f-e881-484f-b704-b891a3773b12",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
