@@ -1,0 +1,617 @@
+cloudflare/feedback/auth.mjs
+  s_66c1d820d69db8::t_b649e577863546 137-214,217
+server/billing-subscription-status.js
+  s_66c1d820d69db8::t_b649e577863546 1-23
+docs/guide/01-what-is-gfc.md
+  s_66c1d820d69db8::t_b649e577863546 31
+cloudflare/telemetry/admin.mjs
+  s_66c1d820d69db8::t_b649e577863546 40-41
+server/package.json
+  s_66c1d820d69db8::t_b649e577863546 13
+cloudflare/firebase-test-helpers.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-22
+src/components/Winter/core/WinterCompare.tsx
+  s_66c1d820d69db8::t_b649e577863546 69
+src/utils/outlookPolygonMasking/trimCustomLayerLimits.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-52
+cloudflare/marketing-worker.mjs
+  s_66c1d820d69db8::t_b649e577863546 2-3,51-53,84-87
+src/components/PopulationEstimate/PopulationEstimateBeta.tsx
+  s_66c1d820d69db8::t_b649e577863546 213,226-231,252
+src/lib/telemetry/index.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-2,43-46,51,186-246
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 233,239-247,251-285,291,379,395
+src/pages/activityGridNavigation.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-36
+src/pages/MigrationNotice.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-38
+src/pages/home/HomeConceptPage.tsx
+  s_66c1d820d69db8::t_b649e577863546 31,468,588
+marketing/src/pages/pricing.html
+  s_66c1d820d69db8::t_b649e577863546 35,43,70
+docs/operations/cutover-runbook.md
+  s_66c1d820d69db8::t_b649e577863546 13,17,23-25,30,38,44,125-126,129-130,137-150,156-165,176,178,187,197,280,290-293,302-333,338,343-346,348
+src/desktop/HomeRoute.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-12
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_66c1d820d69db8::t_b649e577863546 2,16,20,124-125,127,134-135
+cloudflare/site-worker.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 227
+desktop/test/appx-version.test.cjs
+  s_66c1d820d69db8::t_b649e577863546 1-27
+cloudflare/marketing-worker-paths.mjs
+  s_66c1d820d69db8::t_b649e577863546 7-9
+desktop/electron-builder.yml
+  s_66c1d820d69db8::t_b649e577863546 31-43
+docs/operations/telemetry.md
+  s_66c1d820d69db8::t_b649e577863546 11-12,18-41
+server/nginx-security-headers.test.js
+  s_66c1d820d69db8::t_b649e577863546 10,14-33
+src/components/Winter/core/WinterMap.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 8-9,11,13,17,21-22,66-127
+.github/workflows/release-beta.yml
+  s_66c1d820d69db8::t_b649e577863546 66,69-76,500-503
+scripts/premium-trial-release.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-44
+docs/architecture/precision-polygon-editing-624.md
+  s_66c1d820d69db8::t_b649e577863546 18
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 81-84,106-107,125,127-144,398,650-759
+src/components/Winter/WinterStage3Controls.tsx
+  s_66c1d820d69db8::t_b649e577863546 120
+server/tstm-ingestion.test.js
+  s_66c1d820d69db8::t_b649e577863546 471-472,474-476,478,482-489
+scripts/marketing/capture-screenshots.mjs
+  s_66c1d820d69db8::t_b649e577863546 31,33,80,87
+src/store/winterSlice.test.ts
+  s_66c1d820d69db8::t_b649e577863546 106-132,204,215,217
+src/components/Winter/core/winterWindowEdits.ts
+  s_66c1d820d69db8::t_b649e577863546 1-72
+public/_headers
+  s_66c1d820d69db8::t_b649e577863546 6
+src/features/yearInForecasting/README.md
+  s_66c1d820d69db8::t_b649e577863546 1-62,64-146
+src/lib/telemetry/events.ts
+  s_66c1d820d69db8::t_b649e577863546 1,3,11,18,24,37-45,56-102
+docs/agents/feature-exposure.md
+  s_66c1d820d69db8::t_b649e577863546 44,66-77
+desktop/src/main.cjs
+  s_66c1d820d69db8::t_b649e577863546 8-9,11,26-27,29-30,32,72-73,133-159,309-318,440-444,446,455-458
+deploy/production-release.json
+  s_66c1d820d69db8::t_b649e577863546 2-3
+src/billing/EntitlementProvider.tsx
+  s_66c1d820d69db8::t_b649e577863546 37-38,44-45,47,56,71-73,91-92,96,143,200,507-508,511-514,585,589-593,602,605
+src/components/Winter/core/WinterMap.tsx
+  s_66c1d820d69db8::t_b649e577863546 17,21-22,44-46,61-67,72,84,98-127,147-148,154-156,159
+src/features/ServerBackedFeatureBoundary.tsx
+  s_66c1d820d69db8::t_b649e577863546 17-18,52,65,76,82
+src/pages/AccountDashboard.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-189
+cloudflare/telemetry/admin-page.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 13-16,28-36
+src/features/yearInForecasting/data/useYearInForecastingData.ts
+  s_66c1d820d69db8::t_b649e577863546 1-4,9,17,57-88,92-94,100-101
+src/components/PrivacyPolicy/PrivacyPolicyContentV4.tsx
+  s_66c1d820d69db8::t_b649e577863546 83-84
+src/components/Map/openLayersForecastFeatureHandlers.ts
+  s_66c1d820d69db8::t_b649e577863546 11,13-14,16,20-21,26-54,58,69-75,90
+src/features/yearInForecasting/PersonalScenes.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-76
+cloudflare/telemetry/digest.mjs
+  s_66c1d820d69db8::t_b649e577863546 12,14-17,58,74-80,92-97,135-138
+src/features/yearInForecasting/copyRecap.ts
+  s_66c1d820d69db8::t_b649e577863546 1,249
+src/pages/AccountPage.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 23-25,33-34,40,183-184,228,313,582-609
+src/store/forecastTrimThunks.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-105
+src/features/yearInForecasting/PersonalCharts.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-44
+src/features/yearInForecasting/shareCard.test.ts
+  s_66c1d820d69db8::t_b649e577863546 45-58
+src/billing/PremiumTrialReminder.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-65
+scripts/resolve-production-auth-backend.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 103,108,112,121-134
+cloudflare/marketing-worker.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 37-49
+cloudflare/telemetry/channel.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-27
+docs/architecture/cloud-cycle-storage.md
+  s_66c1d820d69db8::t_b649e577863546 30-55,68-75
+src/components/CycleManager/CycleHistoryCurrentSection.tsx
+  s_66c1d820d69db8::t_b649e577863546 6,33
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_66c1d820d69db8::t_b649e577863546 45-47,67
+src/instrument.ts
+  s_66c1d820d69db8::t_b649e577863546 16,421-422
+cloudflare/migrations/0012_premium_trial_reminder_delivery.sql
+  s_66c1d820d69db8::t_b649e577863546 1-3
+e2e/polygon-edit-tier-switch.spec.ts
+  s_66c1d820d69db8::t_b649e577863546 1-162
+src/pages/CloudLibraryPage.css
+  s_66c1d820d69db8::t_b649e577863546 278,285,448,454
+src/store/winterSlice.ts
+  s_66c1d820d69db8::t_b649e577863546 13,31-39,44-48,55,64-65,67-72,74-80,85-87,91,126-146,222-231,242-262,275,281,284-295,304,307,324
+marketing/src/pages/download.html
+  s_66c1d820d69db8::t_b649e577863546 1-135
+docs/agents/release-ops.md
+  s_66c1d820d69db8::t_b649e577863546 70,81-82,100,126
+desktop/test/desktop-shell.test.cjs
+  s_66c1d820d69db8::t_b649e577863546 14-15,19-21,27-55,120,187-202
+scripts/v3-testmode/setup.mjs
+  s_66c1d820d69db8::t_b649e577863546 20,23-24
+docs/architecture/forecast-workspace-route-state-914.md
+  s_66c1d820d69db8::t_b649e577863546 12-13,54
+src/features/monitorMesoscale.exposure.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 10,27
+cloudflare/wrangler.feedback.jsonc
+  s_66c1d820d69db8::t_b649e577863546 13-15
+cloudflare/maintenance/worker.mjs
+  s_66c1d820d69db8::t_b649e577863546 10,13
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_66c1d820d69db8::t_b649e577863546 2,7,65,80-84,107,125-128,141,144
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_66c1d820d69db8::t_b649e577863546 55-57,73,93,99,106-108,115-116,119,126-128,137,151-152,164-171
+cloudflare/clerk-session-test-helpers.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-55
+src/components/IntegratedToolbar/IntegratedToolbar.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 398,404-407
+cloudflare/marketing-worker-downloads.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-80
+src/components/Map/openLayersForecastDrawHandlers.ts
+  s_66c1d820d69db8::t_b649e577863546 12-13,21-22,38,46,65-82,106
+src/utils/outlookPolygonMasking/hasTrimmableOutlookPolygons.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-41
+src/pages/home/AIDisclosure.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-79
+cloudflare/migrations/0011_premium_trials.sql
+  s_66c1d820d69db8::t_b649e577863546 1-20
+scripts/smoke-test-marketing-site.mjs
+  s_66c1d820d69db8::t_b649e577863546 23-31
+cloudflare/beta-worker-auth.mjs
+  s_66c1d820d69db8::t_b649e577863546 94,107,115,120-121,125,130
+src/components/Winter/core/winterModel.ts
+  s_66c1d820d69db8::t_b649e577863546 21-29,64,71,78,97,100-136,139
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_66c1d820d69db8::t_b649e577863546 209,405-416,426-428,433,436,441-448,755
+src/features/yearInForecasting/fixtures.ts
+  s_66c1d820d69db8::t_b649e577863546 4,9-10,42-47,50-60,63,75-76,79
+cloudflare/telemetry/admin-page.mjs
+  s_66c1d820d69db8::t_b649e577863546 65-66,97,100,107-114,128-130,174-178
+server/billing.js
+  s_66c1d820d69db8::t_b649e577863546 41-45,266-324,326,352,363-372,397-409,508-517,520-522,530-534,586-589,621,703
+scripts/check-bundle-budget.mjs
+  s_66c1d820d69db8::t_b649e577863546 30
+src/store/forecastSlice.custom.test.ts
+  s_66c1d820d69db8::t_b649e577863546 16,21-22,80-122
+privacy_policy.md
+  s_66c1d820d69db8::t_b649e577863546 2,14,17,20-23,25,38,58-60,68
+src/utils/outlookPolygonMasking/trimOutlookPreview.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-101
+src/pages/ForecastPage.tsx
+  s_66c1d820d69db8::t_b649e577863546 862
+src/features/yearInForecasting/FootprintScene.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-23
+cloudflare/premium-trial.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-163
+marketing/src/data/releases.json
+  s_66c1d820d69db8::t_b649e577863546 2-87,323
+src/pages/AccountBillingCard.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 68-99,154-269
+e2e/v3-phone.spec.ts
+  s_66c1d820d69db8::t_b649e577863546 16
+src/features/yearInForecasting/scenes.ts
+  s_66c1d820d69db8::t_b649e577863546 12,26-28,41,43-52,54-75,77-79
+desktop/src/updater.cjs
+  s_66c1d820d69db8::t_b649e577863546 5,19-21,40
+src/components/Winter/core/useWinterWorkspaceActions.ts
+  s_66c1d820d69db8::t_b649e577863546 18,177-182,234
+cloudflare/premium-trial.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-37
+cloudflare/beta-worker-route-tags.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-54
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 13,20,22,734-754,761,812-832,880,889,900-901,905,911,942-961,969,1022,1026-1027,1143-1152,1257-1274,1443-1458,1470-1494,1607-1609,1622-1875,2892-2930,3747-3806,4298-4314
+docs/operations/beta-feedback.md
+  s_66c1d820d69db8::t_b649e577863546 25-34
+src/instrument.test.ts
+  s_66c1d820d69db8::t_b649e577863546 7,29-48
+src/store/forecastSlice.ts
+  s_66c1d820d69db8::t_b649e577863546 346,360-362,793-795
+src/components/ForecastGrade/useForecastGrade.ts
+  s_66c1d820d69db8::t_b649e577863546 82-88,90-95,98-102
+package.json
+  s_66c1d820d69db8::t_b649e577863546 3,42-43,50-51,57,59,61,64,86,120-121,130-131,143,149,154,158-159,165-166
+cloudflare/clerk-session-auth.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-111
+src/desktop/desktopBridge.test.ts
+  s_66c1d820d69db8::t_b649e577863546 2,62-85
+src/pages/accountPageUtils.ts
+  s_66c1d820d69db8::t_b649e577863546 65,108-129
+src/utils/forecastLedger.ts
+  s_66c1d820d69db8::t_b649e577863546 147-157,190-211,213,215-217
+src/components/Winter/sidebar/panels/WindowForm.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-88
+src/features/yearInForecasting/GenericYearView.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 61
+scripts/marketing/build.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 2,70-71,124,131-172,207-218
+desktop/test/shared.test.cjs
+  s_66c1d820d69db8::t_b649e577863546 9-10,13,36-44,78-89,95-108
+src/pages/HomePage.css
+  s_66c1d820d69db8::t_b649e577863546 1712-1740
+src/pages/AccountActivityCard.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-99
+server/billing-webhook.test.js
+  s_66c1d820d69db8::t_b649e577863546 11-13,22,73,214-356
+e2e/winter-window-time-fields.spec.ts
+  s_66c1d820d69db8::t_b649e577863546 1-60
+cloudflare/beta-worker-route-tags.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-42
+marketing/src/styles/20-pages.css
+  s_66c1d820d69db8::t_b649e577863546 70,116,118-131
+cloudflare/beta-worker-observability.mjs
+  s_66c1d820d69db8::t_b649e577863546 186-190,197-199
+src/App.tsx
+  s_66c1d820d69db8::t_b649e577863546 27,39,53,174,193,290,292-295
+CHANGELOG.md
+  s_66c1d820d69db8::t_b649e577863546 10-14,17-69,71-72,75,79-82,84-87,95,97,107-108,117,119,122-147,155,158,214,260,264-266
+src/pages/gated/CustomProductsPage.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 131
+desktop/test/appx-icons.test.cjs
+  s_66c1d820d69db8::t_b649e577863546 1-28
+src/components/CycleManager/CopyFromPreviousModal.tsx
+  s_66c1d820d69db8::t_b649e577863546 7,138
+src/features/yearInForecasting/PersonalScenes.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-54
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 40,45-47,71-72,77-81
+cloudflare/telemetry/counts.mjs
+  s_66c1d820d69db8::t_b649e577863546 3,34-35,39-41,68-69,71-73
+e2e/map-pointer-pan.spec.ts
+  s_66c1d820d69db8::t_b649e577863546 1-87
+src/features/yearInForecasting/data/useCloudHistory.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-91
+docs/operations/auto-tstm-operations.md
+  s_66c1d820d69db8::t_b649e577863546 5-7
+src/components/PrivacyPolicy/PrivacyPolicyContentV5.tsx
+  s_66c1d820d69db8::t_b649e577863546 150-151,154-162
+src/components/Winter/core/mapBox.ts
+  s_66c1d820d69db8::t_b649e577863546 7,18,24-30
+src/components/Winter/core/Winter.css.test.ts
+  s_66c1d820d69db8::t_b649e577863546 31-45
+src/darkMode.css
+  s_66c1d820d69db8::t_b649e577863546 21,95
+docs/guide/08-product-and-data-reference.md
+  s_66c1d820d69db8::t_b649e577863546 11
+src/components/Winter/sidebar/panels/TimelinePanel.tsx
+  s_66c1d820d69db8::t_b649e577863546 3,5,17-18,22-37,39,50-77,81,86-89,101,128,136,159-160
+src/components/AutoTstm/AutoTstmWorkspaceTools.tsx
+  s_66c1d820d69db8::t_b649e577863546 2,5,10-28,33-35,53
+.github/workflows/desktop-release.yml
+  s_66c1d820d69db8::t_b649e577863546 20-27,202-203,261-284,295,336-337
+cloudflare/beta-worker-test-mock.mjs
+  s_66c1d820d69db8::t_b649e577863546 477
+src/features/yearInForecasting/shiftLettering.ts
+  s_66c1d820d69db8::t_b649e577863546 36-37,51,66,80
+src/components/Winter/core/useWinterForecast.test.ts
+  s_66c1d820d69db8::t_b649e577863546 11,770,773-829,831,835-836,838-846,850-888,891-897,902
+src/metrics/useUserMetrics.ts
+  s_66c1d820d69db8::t_b649e577863546 160,168,175
+src/pages/CloudLibraryPage.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 592,751
+src/pages/home/HomePage.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 102-149
+src/utils/outlookPolygonMasking/trimOutlookData.ts
+  s_66c1d820d69db8::t_b649e577863546 7-8,26-93,96-97,103,112,125-193,199,201,239-242
+docs/research/beta-clerk-auth-migration.md
+  s_66c1d820d69db8::t_b649e577863546 32,65
+marketing/src/partials/pricing-premium-cta.html
+  s_66c1d820d69db8::t_b649e577863546 1
+src/components/Map/useForecastMapReduxState.ts
+  s_66c1d820d69db8::t_b649e577863546 42-43,66-67
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_66c1d820d69db8::t_b649e577863546 2-3,5-9,24-25,28-69,77-78,80-95,98-108,129,165-185
+docs/architecture/forecast-workspace-boundaries.md
+  s_66c1d820d69db8::t_b649e577863546 23,272
+src/pages/cloudLibraryWorkspace.test.ts
+  s_66c1d820d69db8::t_b649e577863546 67-70,73,76-77,106-108,139,142,144-145
+server/billing-entitlement-builders.js
+  s_66c1d820d69db8::t_b649e577863546 7-8,56
+src/components/Winter/winterPlaceNames.ts
+  s_66c1d820d69db8::t_b649e577863546 1-11
+src/lib/telemetry/usageDashboardPage.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-93
+src/billing/EntitlementProvider.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 420-446
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 6,72-82,218-255
+src/features/yearInForecasting/GenericYearView.tsx
+  s_66c1d820d69db8::t_b649e577863546 3,303
+.github/workflows/tstm-ingest.yml
+  s_66c1d820d69db8::t_b649e577863546 55-90,92-94
+docs/workflow-analytics.md
+  s_66c1d820d69db8::t_e7ad0db0b705da 9
+  s_66c1d820d69db8::t_b649e577863546 7-8,13-14
+src/components/Map/OpenLayersForecastMap.tsx
+  s_66c1d820d69db8::t_b649e577863546 92-95,150-151,153,194-195,245-246,271-285,315,499,511-512,518-523,541,796-797,1035,1046
+src/pages/AccountPage.tsx
+  s_66c1d820d69db8::t_b649e577863546 39,42,210-218,221,224-247
+src/pages/home/AIDisclosure.tsx
+  s_66c1d820d69db8::t_b649e577863546 3-31,34-57,61-80
+cloudflare/beta-clerk-d1-worker.mjs
+  s_66c1d820d69db8::t_b649e577863546 15,25-33,81,141,239-242,261-335,343-355,616,625,1184,1262-1270,1501,1607-1622,1758,1772-1775,2178-2179,2207-2216
+e2e/winter-phone-layout.spec.ts
+  s_66c1d820d69db8::t_b649e577863546 4-5,23-39,41,43,45-47
+src/components/Map/accessibleMapConfig.ts
+  s_66c1d820d69db8::t_b649e577863546 11,43,55-57
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_66c1d820d69db8::t_b649e577863546 657-660,666,685-686
+src/features/yearInForecasting/SceneStage.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-3,10,18-21,67
+marketing/src/partials/pricing-trial-faq.html
+  s_66c1d820d69db8::t_b649e577863546 1
+scripts/flags-production-parity.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-21
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_66c1d820d69db8::t_b649e577863546 4-5,150,179,183
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_66c1d820d69db8::t_b649e577863546 1179-1217
+src/desktop/desktopBridge.ts
+  s_66c1d820d69db8::t_b649e577863546 36-54
+cloudflare/telemetry-worker.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 5,7-10,203-291,326-328,334,363,369-395,485-486,726-795,913-930
+src/features/yearInForecasting/data/personalHistory.ts
+  s_66c1d820d69db8::t_b649e577863546 1-43
+src/store/customFeatureReducers.ts
+  s_66c1d820d69db8::t_b649e577863546 2,4,9-35,64-86
+src/pages/activityGridNavigation.ts
+  s_66c1d820d69db8::t_b649e577863546 1-24
+src/utils/cycleDate.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-5
+src/hooks/useCloudCycles.test.ts
+  s_66c1d820d69db8::t_b649e577863546 563-579
+server/premium-trial.js
+  s_66c1d820d69db8::t_b649e577863546 1-76
+src/hooks/__tests__/useAutoTstm.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 4
+src/components/Winter/sidebar/panels/AreasPanel.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 11,54
+desktop/package.json
+  s_66c1d820d69db8::t_b649e577863546 15
+src/features/yearInForecasting/copy.ts
+  s_66c1d820d69db8::t_b649e577863546 49
+cloudflare/telemetry/migrations/0002_beta_channel_kinds.sql
+  s_66c1d820d69db8::t_b649e577863546 1-45
+desktop/pnpm-workspace.yaml
+  s_66c1d820d69db8::t_b649e577863546 9,12
+src/components/Winter/core/useWinterEntryActions.ts
+  s_66c1d820d69db8::t_b649e577863546 1-54
+server/billing-config-route.test.js
+  s_66c1d820d69db8::t_b649e577863546 1-35
+scripts/redeploy-production.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-36
+src/lib/telemetry/index.ts
+  s_66c1d820d69db8::t_b649e577863546 3
+desktop/src/shared.cjs
+  s_66c1d820d69db8::t_b649e577863546 22-49,138-144,157-158,160,162
+src/components/Winter/core/winterModel.test.ts
+  s_66c1d820d69db8::t_b649e577863546 13,21,126-161
+cloudflare/telemetry-migration-0002.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-98
+src/components/IntegratedToolbar/TabbedToolbarActions.tsx
+  s_66c1d820d69db8::t_b649e577863546 136-157,159-188
+src/pages/accountCloudSightings.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-51
+src/utils/forecastLedger.cleared.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-8
+src/components/CycleManager/CycleHistorySavedList.tsx
+  s_66c1d820d69db8::t_b649e577863546 5,25
+src/components/CloudCycleManager/CloudToolbarButton.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 81-90
+src/pages/AccountActivityCard.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-172
+src/components/PrivacyPolicy/PrivacyPolicyContent.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-16
+src/components/Winter/core/useWinterForecast.ts
+  s_66c1d820d69db8::t_b649e577863546 13,17,25,28,45,59,110-138,142-148,259,344-346,348-350,368,405,427,444,455
+src/components/AutoTstm/AutoTstmWorkspaceTools.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-20
+src/components/Map/openLayersForecastFeatureHandlers.test.ts
+  s_66c1d820d69db8::t_b649e577863546 5-8,16-17,24-25,50-51,73-74,76,86-229
+marketing/src/styles/10-site.css
+  s_66c1d820d69db8::t_b649e577863546 16
+src/features/yearInForecasting/data/personalHistory.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-26
+src/components/CloudCycleManager/CloudToolbarButton.tsx
+  s_66c1d820d69db8::t_b649e577863546 62-66,70-71,76,82
+src/components/Winter/core/winterWindowEdits.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-84
+src/features/yearInForecasting/shareCardModel.ts
+  s_66c1d820d69db8::t_b649e577863546 15-16,41,63-83,86-87,89-90,92,100
+src/features/yearInForecasting/sceneView.ts
+  s_66c1d820d69db8::t_b649e577863546 8,43
+src/components/Winter/core/Winter.css
+  s_66c1d820d69db8::t_b649e577863546 1894-1899,1990-1993,2010-2044
+src/features/yearInForecasting/scenes.test.ts
+  s_66c1d820d69db8::t_b649e577863546 9-10,14,46,54
+src/pages/accountForecastHistory.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-166
+src/pages/AccountPage.css
+  s_66c1d820d69db8::t_b649e577863546 415-539
+scripts/lib/desktop-release-workflow.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 57-76
+src/components/Winter/core/winterReduxModel.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-24
+cloudflare/maintenance/worker.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 14-16,23-25
+src/components/Winter/core/mapBox.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-60
+src/features/yearInForecasting/personalStory.css
+  s_66c1d820d69db8::t_b649e577863546 1-76
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 155,159,163-164,167,207,239
+src/pages/accountForecastHistory.ts
+  s_66c1d820d69db8::t_b649e577863546 1-152
+src/components/Winter/core/WinterCompare.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 62-70
+server/billing-config.js
+  s_66c1d820d69db8::t_b649e577863546 7-8,147
+marketing/src/partials/pricing-trial-cta.html
+  s_66c1d820d69db8::t_b649e577863546 1-4
+src/features/yearInForecasting/data/buildYearData.ts
+  s_66c1d820d69db8::t_b649e577863546 29-33,39-40,204-212,215
+src/hooks/useTrimCurrentDayOutlooks.ts
+  s_66c1d820d69db8::t_b649e577863546 14,40-42,67,95
+marketing/src/pages/index.html
+  s_66c1d820d69db8::t_b649e577863546 121-124
+src/components/Feedback/BetaFeedbackChrome.tsx
+  s_66c1d820d69db8::t_b649e577863546 115,124-134,143-144
+src/pages/primaryButtonTokens.css.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-39
+src/utils/cycleDate.ts
+  s_66c1d820d69db8::t_b649e577863546 1-3
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_66c1d820d69db8::t_793cd4e643699e 39,41,72
+scripts/marketing/build.mjs
+  s_66c1d820d69db8::t_b649e577863546 118,219,222-224,232-235
+server/billing-config.test.js
+  s_66c1d820d69db8::t_b649e577863546 105-121
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_66c1d820d69db8::t_b649e577863546 40,42,492-519,525-527,592-595
+desktop/README.md
+  s_66c1d820d69db8::t_b649e577863546 10,12-14,37-47
+server/flags.json
+  s_66c1d820d69db8::t_793cd4e643699e 28-29
+  s_66c1d820d69db8::t_b649e577863546 4,16-27
+src/components/Map/openLayersForecastDrawHandlers.test.ts
+  s_66c1d820d69db8::t_b649e577863546 19,85-86,131,142-146,151-156,158-160,163,172-230,259,266-270,276-278
+server/premium-trial-store.js
+  s_66c1d820d69db8::t_b649e577863546 1-65
+src/features/yearInForecasting/YearRecapGate.tsx
+  s_66c1d820d69db8::t_b649e577863546 51
+docs/guide/05-feature-gating.md
+  s_66c1d820d69db8::t_b649e577863546 20
+src/features/yearInForecasting/data/migratedAccount.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-2
+marketing/src/pages/updates.html
+  s_66c1d820d69db8::t_b649e577863546 7
+src/pages/AccountDashboard.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-203
+docs/operations/v3-api-parity.md
+  s_66c1d820d69db8::t_b649e577863546 3-7,11-100,109,114-123
+src/features/yearInForecasting/yearInForecasting.css
+  s_66c1d820d69db8::t_b649e577863546 1
+cloudflare/telemetry/events.mjs
+  s_66c1d820d69db8::t_b649e577863546 10,17,20-22,38-47,57-58,60
+server/premium-trial-checkout.js
+  s_66c1d820d69db8::t_b649e577863546 1-64
+src/App.forecastWorkspaceGating.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 11,160-161
+cloudflare/wrangler.telemetry.jsonc
+  s_66c1d820d69db8::t_b649e577863546 16-18
+desktop/scripts/appx-version.cjs
+  s_66c1d820d69db8::t_b649e577863546 1-42
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_66c1d820d69db8::t_b649e577863546 7-9,15-16,24,57-59,77-84
+cloudflare/marketing-worker-downloads.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-85
+cloudflare/feedback-worker.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 7,1174-1183
+src/features/yearInForecasting/data/useYearInForecastingData.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 5,11-14,16-17,37,100-152
+src/features/yearInForecasting/shiftLettering.test.ts
+  s_66c1d820d69db8::t_b649e577863546 1-16
+src/hooks/useCloudCycles.ts
+  s_66c1d820d69db8::t_b649e577863546 270,276-279,283
+src/store/forecastTrimThunks.ts
+  s_66c1d820d69db8::t_b649e577863546 5,28,37-38,40,42-46,48-55
+src/pages/accountCloudSightings.ts
+  s_66c1d820d69db8::t_b649e577863546 1-64
+.github/workflows/redeploy-production.yml
+  s_66c1d820d69db8::t_b649e577863546 1-65
+src/utils/verificationV2/gradeHistory.ts
+  s_66c1d820d69db8::t_b649e577863546 50-56,59-67,71-73
+cloudflare/production-api-contract.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 189-225
+marketing/src/partials/pricing-trial-note.html
+  s_66c1d820d69db8::t_b649e577863546 1
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_66c1d820d69db8::t_b649e577863546 7,23,168-169,171-172
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_66c1d820d69db8::t_b649e577863546 15-16,20-21,91,96-97,235,249,273
+src/pages/AccountBillingCard.tsx
+  s_66c1d820d69db8::t_b649e577863546 6,17,22-23,30,39-43,60-81,141-150,162,169-170,176-184,190-191,194,198-199,208,212-213,243,245-247,257-298
+src/pages/accountPageUtils.test.ts
+  s_66c1d820d69db8::t_b649e577863546 41
+src/features/yearInForecasting/data/useCloudHistory.ts
+  s_66c1d820d69db8::t_b649e577863546 1-70
+src/features/yearInForecasting/data/buildYearData.test.ts
+  s_66c1d820d69db8::t_b649e577863546 113-134
+server/gfc-security-headers.conf
+  s_66c1d820d69db8::t_b649e577863546 7
+src/features/yearInForecasting/shareCard.ts
+  s_66c1d820d69db8::t_b649e577863546 93,96-106,108,121
+scripts/lib/beta-release-mode.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-67
+src/features/yearInForecasting/useYearRecapData.test.ts
+  s_66c1d820d69db8::t_b649e577863546 91
+src/pages/MigrationNotice.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-33
+desktop/src/desktop-shell.cjs
+  s_66c1d820d69db8::t_b649e577863546 8-9,74-84,97-126,141-142,145-146,148
+cloudflare/telemetry/admin-page.d.mts
+  s_66c1d820d69db8::t_b649e577863546 1-2
+src/components/Map/openLayersForecastEditInteractions.test.ts
+  s_66c1d820d69db8::t_b649e577863546 6-7,231-306
+THIRD_PARTY_NOTICES.md
+  s_66c1d820d69db8::t_b649e577863546 7-8,12-13,25-28,41,49,55,58,62-64,67,71,78,80,82
+cloudflare/migrations/0013_cloud_cycle_migrated_quota.sql
+  s_66c1d820d69db8::t_b649e577863546 1-19
+src/components/Map/openLayersForecastEditInteractions.ts
+  s_66c1d820d69db8::t_b649e577863546 22-27,62-84,108-112,114-123,125-126,130-131,136-149
+docs/agents/workflow.md
+  s_66c1d820d69db8::t_b649e577863546 46-48
+cloudflare/wrangler.marketing.jsonc
+  s_66c1d820d69db8::t_b649e577863546 19
+src/components/Winter/core/winterReduxModel.ts
+  s_66c1d820d69db8::t_b649e577863546 70-76,85
+scripts/prepare-production-clerk-d1-config.test.mjs
+  s_66c1d820d69db8::t_b649e577863546 47,50-51
+src/features/mesoscaleAreaStyling.exposure.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 38-39
+src/components/Winter/sidebar/WinterRail.tsx
+  s_66c1d820d69db8::t_b649e577863546 2,9,31-32,34-35,46,56-57,59-60,98,100,106-107,117,132,135-136,162
+src/config/forecastWorkspaces.test.ts
+  s_66c1d820d69db8::t_b649e577863546 50,56,107-110
+cloudflare/premium-trial-delivery.mjs
+  s_66c1d820d69db8::t_b649e577863546 1-69
+src/desktop/HomeRoute.test.tsx
+  s_66c1d820d69db8::t_b649e577863546 1-26
+desktop/pnpm-lock.yaml
+  s_66c1d820d69db8::t_adecf7871813a0 8,925-926,1279,1896,2098
+pnpm-lock.yaml
+  s_66c1d820d69db8::t_c0cea9c936d9ed 42-43,45-46,66-67,69-70,87-88,93-94,99-100,108-109,124-125,127-128,131,134,137,154-155,157-158,193-194,200,211-212,226-227,238-239,241-242,259-260,262-263,299-300,303-304,307-308,311-312,465-466,470-471,1008-1009,1012-1013,1019-1020,1993-1995,2174-2175,2458-2459,2936-2937,2953-2954,2959-2960,2965-2966,2971-2972,2977-2978,2983-2984,2989-2990,2996-2997,3003-3004,3010-3011,3017-3018,3024-3025,3031-3032,3037-3038,3042-3043,3048-3049,3200-3201,3204-3205,3208-3209,3224-3225,3228-3229,3232-3233,3242-3243,3246-3247,3250-3251,3378-3379,3865-3866,3869,3873-3874,3886-3887,3896-3897,3906-3907,3912-3913,3923-3924,3937-3938,3957-3958,3968-3969,4219-4220,4225,4505-4509,4553-4557,4611-4613,5009-5010,5021-5023,5140-5141,5509-5510,5660-5661,6364-6365,6375-6376,6388-6389,6402-6403,6417-6418,6486-6489,6612-6615,6671-6672,7075-7076,7216-7217,7266-7267,7725-7726,7806-7811,7873-7874,8147-8148,8205,8208,8210,8212,8225,8228,8231,8245,8247,8253,8255,8270,8278,8282,8284,8288,8293,8295,8299,8304,8306,8339,8341,8348,8350,8355,8357,8369,8371,8373,8375,8380,8382,8429,8433,8437,8439-8440,8442,8444-8445,8447,8449-8450,8452,8454-8455,8458,8460-8461,8463,8465,8467-8468,8470,8472,8475,8477,8480,8482,8485,8487,8490,8492,8495,8497,8500,8502,8505,8507,8510,8512,8515,8517,8520,8522,8525,8527,8530,8532,8535,8537,8540,8542,8545,8547-8548,8550,8552,8555,8557,8560,8562,8565,8567,8570,8572,8575,8577,8580,8582,8585,8587,8590,8592,8595,8597,8600,8602,8605,8607,8610,8612,8615,8617,8620,8622,8625,8627,8630,8632,8635,8637-8638,8640,8642-8643,8645,8647-8649,8652,8654,8656-8657,8659,8661-8662,8664,8666-8667,8669,8671-8673,8675,8677-8679,8681,8683,8687-8688,8691,8693-8694,8696,8698-8699,8701,8703-8705,8707,8709-8710,8712,8714-8716,8718,8720-8721,8723,8725-8727,8729,8731-8732,8735,8737-8738,8740,8742-8743,8746,8748,8750,8752,8754-8755,8757,8759-8760,8762,8764-8765,8768,8770-8771,8773,8775-8777,8779,8781-8783,8785,8787-8789,8792,8794-8796,8798,8800-8802,8804,8806-8807,8809,8811-8812,8814,8816-8817,8819,8821,8823-8825,8827,8829-8831,8833,8835-8836,8838,8840-8841,8844,8846-8847,8849,8851-8853,8855,8857,8859-8860,8862,8864-8865,8867,8869-8870,8872,8874-8875,8877,8879,8882-8883,8886,8888,8890,8892,8894-8895,8897,8899-8901,8903,8905-8906,8908,8910-8911,8913,8915-8916,8919,8921-8922,8924,8926-8927,8929,8931-8932,8934,8936,8938-8939,8941,8943,8945-8946,8948,8950-8952,8954,8956-8958,8960,8962-8964,8966,8969,8971,8973-9030,9033,9035-9038,9042,9044-9045,9047-9050,9052,9054-9055,9057-9058,9068,9074,9080,9082,9092,9094,9111,9119,9126,9128,9135,10056-10057,10250,10344,10597,11044,11048,11051,11055,11059,11062,11065,11068,11071,11074,11077,11080,11083,11086,11089,11092,11095,11098,11100,11103,11106,11189,11192,11195,11197,11199-11202,11204,11206,11208,11216,11220,11222,11224,11226,11228,11233,11235-11237,11239,11241-11242,11244,11246,11294,11349,12539,12551,12633,12636-12640,12651,12653-12656,12667-12668,12674,12676-12677,12688,12690-12691,12697,12701,12703-12705,12717,12726,12736,12738-12741,12743,12765,12768-12770,12783,12785,12924,12926-12927,13132,13134,13138,13145,13147,13151,13179-13219,13221,13223,13225,13227,13273-13274,13358-13365,13415-13416,13782,13792-13793,13984,13986,13989,13999-14000,14617,14627,14783,15014-15015,15103,15108,15330-15333,15340,15671,15679,15687,15701,15708,15713,15720,15740,15792-15796,15912-15913,15971,15973,16129,16397,16546,16594,16596,16599-16614,17088,17215,17217-17220,17325-17330,17376,17398,17403,17657,17660
+server/package-lock.json
+  s_66c1d820d69db8::t_d457bbae5bcf4a 11,307-309,340-342,788-790,793,825-827,837-839,843,845-848,855-857,861,871-873,876-877,884-886,891,1094-1096,2189-2191,2241-2243,2246-2247
+src/tailwind.generated.css
+  s_66c1d820d69db8::t_bbde19b2c85df8 477-479,618-620,854-856,927-929,933-935
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "671e9ae4623c3825deeadbc7d4041acc4cebdae6",
+  "prompts": {},
+  "sessions": {
+    "s_66c1d820d69db8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c83d-fbe1-71c1-a4fd-0e13303f4bfa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
