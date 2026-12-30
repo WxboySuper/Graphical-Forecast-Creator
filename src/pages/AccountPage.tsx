@@ -39,6 +39,7 @@ import {
 import { AccountDashboardHeader, AccountMetrics } from "./AccountDashboard";
 import { MARKETING_PRICING_URL } from "../config/marketingLinks";
 import "./AccountPage.css";
+import { MigrationNotice } from "./MigrationNotice";
 
 import {
   useSignedOutAccountAuth,
@@ -217,9 +218,7 @@ const SignedInAccountView: React.FC = () => {
       />
 
       {migrationWarning ? (
-        <div className="account-error-box" role="alert">
-          <p>{migrationWarning}</p>
-        </div>
+        <MigrationNotice message={migrationWarning} userId={user?.uid ?? 'unknown'} />
       ) : null}
 
       <AccountMetrics>

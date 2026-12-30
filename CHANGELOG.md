@@ -7,6 +7,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
+#### Fixed
+
+- **Account page:** Carries the 3.0 billing card and empty-account notice fixes into the next major line.
+
 #### Added
 
 <!-- Continue next-major work here after this stable line is cut. -->
@@ -35,6 +39,15 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 <!-- Production fixes for the stable v2.x line go here. -->
 
+### Stable v3.x hotfixes
+
+#### Fixed
+
+- **Account billing card:** The billing status shows active instead of an internal verification code, the included-Premium note is in plain words, and the free trial offer has its own clear panel that you can collapse. Premium that was granted to an account is now marked as included instead of looking like a paid plan.
+- **Empty account notice:** The notice for an account with no earlier data is now a quiet information note you can close, not a red error box.
+
+<!-- Production fixes for the stable v3.x line go here. -->
+
 ## v3.0.0
 
 #### Fixed
@@ -43,6 +56,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Premium trial:** A one-month trial requires a verified email and is available once per account and verified email; existing Premium subscribers can start it on their current subscription without a new card, reminder emails arrive at 7 days, 3 days, and after a pause, in-app reminders show before it ends and after it pauses, and without a card Premium pauses at the end until one is added, with a button or link to add one and resume.
+- **Privacy Policy Version 6:** The public policy now covers Clerk sign-in, Cloudflare account storage and cloud saves, migration-snapshot retention, and deletion details, and Clerk sign-in builds ask users who accepted Version 5 to accept Version 6.
+- **Year in Forecasting:** Your personal recap adds slides for your forecast calendar, busiest month, outlook days covered, longest streak, recorded hazard centres, grade distribution and trend, and all-time GFC activity, includes cloud-saved forecasts alongside on-device history, notes when local history, cloud history, or all-time totals cannot be read, and the SHIFT wordmark uses a narrower I with wider spacing.
+- **Cloud Library and Account grid fixes:** A temporary cloud list error now clears once the list loads again while save and delete errors stay visible, and the Account page forecast activity grid supports arrow-key movement between days and weeks plus Home and End to jump to the first or last day, showing each focused day's date and forecast count.
 - **Desktop Beta:** A desktop app is available as a beta, on the beta channel only. It is not part of the stable v3 release.
 - **Winter workspace:** Winter forecasting is available in the production app.
 - **Premium free trial:** Signed-in accounts can try Premium free for one month, with no card required to start.

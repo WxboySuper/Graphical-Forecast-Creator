@@ -62,7 +62,7 @@ export const getBillingSupportCopy = (
   annualPromoActive: boolean,
 ): string | null => {
   if (effectiveSource === "beta_override") {
-    return "Premium is currently being granted through the beta override path, so no live Stripe subscription is required yet.";
+    return "Premium is included on your account. You don't need a subscription.";
   }
   if (!premiumActive) return PRICING_COPY.downgradeSummary;
   if (annualPromoActive) return "Annual intro pricing is currently active on this deployment.";
@@ -105,3 +105,25 @@ export const formatLastActiveDate = (value: string | null): string => {
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 };
+
+/** Returns the billing status to show. Internal states read as plain active or inactive. */
+export const getDisplayBillingStatus = (
+  billingStatus: string,
+  premiumActive: boolean,
+  canceling: boolean,
+  hideTrialStatus: boolean,
+): string => {
+  if (canceling) return "canceling";
+  if (!hideTrialStatus && billingStatus !== "pending_verification") return billingStatus;
+  return premiumActive ? "active" : "inactive";
+};
+
+/** Subscription states where money is, or may still be, owed on a plan. */
+const PAYABLE_STATUSES = ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"];
+
+/** True when Premium was granted to the account and no subscription is being paid for it. */
+export const isIncludedPremium = (
+  premiumActive: boolean,
+  effectiveSource: ReturnType<typeof useEntitlement>["effectiveSource"],
+  billingStatus: string,
+): boolean => premiumActive && effectiveSource === "beta_override" && !PAYABLE_STATUSES.includes(billingStatus);

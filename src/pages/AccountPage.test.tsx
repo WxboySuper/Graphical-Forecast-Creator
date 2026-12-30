@@ -225,7 +225,7 @@ describe("AccountPage", () => {
       </BrowserRouter>,
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/No saved GFC data was found/);
+    expect(screen.getByRole("status")).toHaveTextContent(/No saved GFC data was found/);
     expect(screen.getByRole("button", { name: /Sign Out/i })).toBeInTheDocument();
   });
 
@@ -310,7 +310,7 @@ describe("AccountPage", () => {
     expect(screen.getByText(/\$30\/year/i)).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Premium is currently being granted through the beta override path/i,
+        /Premium is included on your account/i,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/No activity yet/i)).toBeInTheDocument();
