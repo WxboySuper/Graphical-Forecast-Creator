@@ -37,6 +37,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v3.x hotfixes
 
+#### Fixed
+
+- **Account billing card:** Included Premium is described in plain words without a trial offer, a migrated subscription shows as verifying, and the free trial offer is laid out properly.
+
 <!-- Production fixes for the stable v3.x line go here. -->
 
 ## v3.0.0

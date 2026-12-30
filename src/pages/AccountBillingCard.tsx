@@ -149,8 +149,11 @@ export const AccountBillingCard: React.FC = () => {
   if (entitlementStatus === 'loading') {
     return <BillingCardLoading />;
   }
-  const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
-  const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
+  // Included Premium has no subscription behind it, so it carries no price and no trial.
+  const included = effectiveSource === 'beta_override' && !['active', 'trialing'].includes(billingStatus);
+  const shownInterval = included ? null : planInterval;
+  const currentPlanPrice = getCurrentPlanPrice(premiumActive, shownInterval, monthlyDisplayPrice, annualDisplayPrice);
+  const planLabel = getPlanLabel(premiumActive, shownInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
   // Beta access does not end with a Stripe subscription, so no end date applies to it.
   const cancellationCopy = effectiveSource === 'beta_override'
@@ -158,7 +161,8 @@ export const AccountBillingCard: React.FC = () => {
     : getCancellationCopy(premiumActive, cancelAtPeriodEnd, currentPeriodEnd);
   const hideTrialStatus = !premiumTrialEnabled && trialEnd && ['trialing', 'paused'].includes(billingStatus);
   const displayBillingStatus = cancellationCopy ? 'canceling' : hideTrialStatus
-    ? (premiumActive ? 'active' : 'inactive') : billingStatus;
+    ? (premiumActive ? 'active' : 'inactive') : billingStatus === 'pending_verification'
+      ? (premiumActive ? 'active' : 'verifying') : billingStatus;
 
   /** Opens the Stripe billing portal and surfaces failures in the card. */
   const handleOpenPortal = async (trialCard?: boolean) => {
@@ -224,8 +228,8 @@ export const AccountBillingCard: React.FC = () => {
         {!premiumActive && !checkoutEnabled ? (
           <p className="text-sm text-muted-foreground">Upgrading is not available on this deployment yet.</p>
         ) : null}
-        {premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
-          <div>
+        {premiumTrialEnabled && effectiveSource !== 'beta_override' && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
+          <div className="account-trial-offer">
             <h3>Try Premium free for one month</h3>
             {billingStatus === 'active' ? (
               <>

@@ -52,7 +52,7 @@ export const getPlanLabel = (
   if (!premiumActive) return "Free Plan";
   if (planInterval === "annual") return "Premium Annual";
   if (planInterval === "monthly") return "Premium Monthly";
-  return effectiveSource === "beta_override" ? "Premium Beta Access" : "Premium";
+  return effectiveSource === "beta_override" ? "Premium (Included)" : "Premium";
 };
 
 /** Returns the short helper copy used under the billing summary grid. */
@@ -62,7 +62,7 @@ export const getBillingSupportCopy = (
   annualPromoActive: boolean,
 ): string | null => {
   if (effectiveSource === "beta_override") {
-    return "Premium is currently being granted through the beta override path, so no live Stripe subscription is required yet.";
+    return "Premium is included on your account. You don't need a subscription.";
   }
   if (!premiumActive) return PRICING_COPY.downgradeSummary;
   if (annualPromoActive) return "Annual intro pricing is currently active on this deployment.";

@@ -473,3 +473,16 @@
 .account-activity__legend { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--text-secondary); }
 .account-activity__legend .account-activity__cell { flex: 0 0 0.75rem; width: 0.75rem; }
 .account-activity__readout { margin: 0; min-height: 1.25rem; font-size: 0.85rem; color: var(--text-primary); }
+
+.account-trial-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+
+.account-trial-offer h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.account-trial-offer p { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
+.account-trial-offer > button { align-self: flex-start; }

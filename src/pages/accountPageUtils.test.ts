@@ -26,7 +26,7 @@ describe("accountPageUtils", () => {
     expect(getPlanLabel(false, null, "none")).toBe("Free Plan");
     expect(getPlanLabel(true, "annual", "stripe")).toBe("Premium Annual");
     expect(getPlanLabel(true, "monthly", "stripe")).toBe("Premium Monthly");
-    expect(getPlanLabel(true, null, "beta_override")).toBe("Premium Beta Access");
+    expect(getPlanLabel(true, null, "beta_override")).toBe("Premium (Included)");
     expect(getPlanLabel(true, null, "stripe")).toBe("Premium");
   });
 
@@ -38,7 +38,7 @@ describe("accountPageUtils", () => {
   });
 
   test("covers beta override, downgrade, promo, and null billing copy", () => {
-    expect(getBillingSupportCopy("beta_override", true, false)).toContain("beta override path");
+    expect(getBillingSupportCopy("beta_override", true, false)).toContain("included on your account");
     expect(getBillingSupportCopy("stripe", false, false)).toBe(PRICING_COPY.downgradeSummary);
     expect(getBillingSupportCopy("stripe", true, true)).toContain("Annual intro pricing");
     expect(getBillingSupportCopy("stripe", true, false)).toBeNull();
