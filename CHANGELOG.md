@@ -35,6 +35,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 <!-- Production fixes for the stable v2.x line go here. -->
 
+### Stable v3.x hotfixes
+
+<!-- Production fixes for the stable v3.x line go here. -->
+
 ## v3.0.0
 
 #### Fixed
