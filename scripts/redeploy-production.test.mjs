@@ -28,7 +28,9 @@ test('it deploys through the same gated workflow as a release, with the same sec
 
 test('it ships only an already released version from a stable branch', () => {
   assert.match(script, /refs\/heads\/stable\//);
-  assert.match(script, /ls-remote --exit-code --tags origin "refs\/tags\/v\$VERSION"/);
+  // Releases are tagged flat (v3, v3.1), so the tag must come from the same helper the release uses.
+  assert.match(script, /stableReleaseTagForVersion/);
+  assert.match(script, /ls-remote --exit-code --tags origin "refs\/tags\/\$TAG"/);
   assert.equal(deploy.with.source_sha, '${{ github.sha }}');
   assert.equal(deploy.with.version, '${{ needs.resolve.outputs.version }}');
 });
