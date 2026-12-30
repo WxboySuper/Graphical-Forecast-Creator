@@ -1,0 +1,87 @@
+CHANGELOG.md
+  s_1dd59cc88d6561::t_361e0207f9e355 10-13,16-17,48,73,165
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_1dd59cc88d6561::t_91f7ff15ee2627 1470-1494
+cloudflare/maintenance/worker.mjs
+  s_1dd59cc88d6561::t_d377a404b107b5 10,13
+cloudflare/maintenance/worker.test.mjs
+  s_1dd59cc88d6561::t_2d65333b5e400d 14-16,23-25
+cloudflare/wrangler.marketing.jsonc
+  s_1dd59cc88d6561::t_f8d4a58ef5e0a8 19
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_1dd59cc88d6561::t_f1863096806291 7-9,15-16,24,75,79-81
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_1dd59cc88d6561::t_679352fb36e984 40,45-47,77-81
+docs/agents/feature-exposure.md
+  s_1dd59cc88d6561::t_6155c878e38898 44
+docs/agents/release-ops.md
+  s_1dd59cc88d6561::t_cb2d334b968e1c 97,123
+docs/architecture/forecast-workspace-boundaries.md
+  s_1dd59cc88d6561::t_1b00e5898f4c5c 23,272
+docs/architecture/forecast-workspace-route-state-914.md
+  s_1dd59cc88d6561::t_6d1c23b1537078 12-13,54
+docs/guide/01-what-is-gfc.md
+  s_1dd59cc88d6561::t_3c702a8f1fc65e 31
+docs/guide/05-feature-gating.md
+  s_1dd59cc88d6561::t_1712310c933d27 20
+docs/guide/08-product-and-data-reference.md
+  s_1dd59cc88d6561::t_e8dedb9a47688a 11
+docs/operations/cutover-runbook.md
+  s_1dd59cc88d6561::t_43d3e6fbb8a5c2 25
+docs/research/beta-clerk-auth-migration.md
+  s_1dd59cc88d6561::t_ea765e2b335eb6 32
+marketing/src/data/releases.json
+  s_1dd59cc88d6561::t_529a55275ebe9f 2-87,323
+marketing/src/pages/updates.html
+  s_1dd59cc88d6561::t_14c0ac5a05ea24 7
+package.json
+  s_1dd59cc88d6561::t_3b73fd6ea8b244 3
+privacy_policy.md
+  s_1dd59cc88d6561::t_6324f44946af07 2,14,17,20-23,25,38,58-60,68
+scripts/flags-production-parity.test.mjs
+  s_1dd59cc88d6561::t_9b9305aca65b79 1-21
+scripts/prepare-production-clerk-d1-config.test.mjs
+  s_1dd59cc88d6561::t_308e0550a14152 47,50-51
+scripts/resolve-production-auth-backend.test.mjs
+  s_1dd59cc88d6561::t_111871cdec07fb 103,108,112,121-134
+server/flags.json
+  s_1dd59cc88d6561::t_02f8d6dbb9ade1 16,18-22,24-26
+src/App.forecastWorkspaceGating.test.tsx
+  s_1dd59cc88d6561::t_5c63534493d504 11,160-161
+src/config/forecastWorkspaces.test.ts
+  s_1dd59cc88d6561::t_3a091d55fee3c9 50,56,107-110
+src/features/mesoscaleAreaStyling.exposure.test.tsx
+  s_1dd59cc88d6561::t_b57cee32f98f85 38-39
+src/features/monitorMesoscale.exposure.test.tsx
+  s_1dd59cc88d6561::t_0058ee32abce1e 10,27
+src/features/yearInForecasting/GenericYearView.test.tsx
+  s_1dd59cc88d6561::t_9a0e6341702962 61
+src/features/yearInForecasting/GenericYearView.tsx
+  s_1dd59cc88d6561::t_4a12b34d9fe213 3,303
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_1dd59cc88d6561::t_73f911958f821c 4-5
+src/pages/CloudLibraryPage.test.tsx
+  s_1dd59cc88d6561::t_b565c4e92faac6 592,751
+src/pages/cloudLibraryWorkspace.test.ts
+  s_1dd59cc88d6561::t_b471950dda6403 67-70,73,76-77,106-108,139,142,144-145
+src/pages/gated/CustomProductsPage.test.tsx
+  s_1dd59cc88d6561::t_646f083adef093 131
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_1dd59cc88d6561::t_208a48aed5b406 55-57,73,93,99,106-108,115-116,119,126-128,137,151-152,164-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd27d00294768feec270e3fc319943caf986c3a7",
+  "prompts": {},
+  "sessions": {
+    "s_1dd59cc88d6561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb4b525e-39b6-4d89-b8d9-b226664fed13",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
