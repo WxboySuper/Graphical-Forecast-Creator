@@ -56,7 +56,7 @@ Premium upgrade survey preview: a signed-in user can preview the one-time Premiu
 
 ## Premium trial
 
-`PREMIUM_TRIAL_ENABLED` is a server runtime switch. It defaults off for every target. Billing config advertises it to the signed-in account UI only when enabled. Existing Stripe trial lifecycle events continue to update entitlements if new trial signup is disabled.
+`PREMIUM_TRIAL_ENABLED` is a server runtime switch. The server defaults it off unless the deployment sets it. The v3 production Worker (`cloudflare/wrangler.production.clerk-d1.jsonc`) and the beta Worker set it to `true`; the previous production Worker leaves it off. The marketing build shows the trial on the pricing page by default. Build it with `PREMIUM_TRIAL_ENABLED=false` to hide the trial there. Billing config advertises it to the signed-in account UI only when enabled. Existing Stripe trial lifecycle events continue to update entitlements if new trial signup is disabled.
 
 The Worker reserves the account and normalized verified email in D1 while Stripe Checkout is open. The legacy server queries the same D1 database through the Cloudflare API. Before enabling legacy trial signup, give the server the matching account and database IDs in `PREMIUM_TRIAL_D1_ACCOUNT_ID` and `PREMIUM_TRIAL_D1_DATABASE_ID`, plus a scoped `PREMIUM_TRIAL_D1_TOKEN`. Clerk accounts linked to a legacy account use the same account key as Firebase. Trial records are consumed only after Stripe reports a trial and survive account deletion.
 
