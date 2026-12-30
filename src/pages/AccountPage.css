@@ -502,3 +502,13 @@
 .account-trial-toggle[aria-expanded='true'] .account-trial-chevron { transform: rotate(180deg); }
 .account-trial-offer p { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); }
 .account-trial-offer p.account-trial-fineprint { font-size: 0.75rem; color: var(--text-tertiary, var(--text-secondary)); }
+
+/* The app's default button styling must not paint the heading toggle. */
+.account-trial-offer button.account-trial-toggle {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--button-bg) !important;
+  min-height: 0;
+  transform: none !important;
+}
