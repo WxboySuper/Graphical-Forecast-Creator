@@ -473,3 +473,50 @@
 .account-activity__legend { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--text-secondary); }
 .account-activity__legend .account-activity__cell { flex: 0 0 0.75rem; width: 0.75rem; }
 .account-activity__readout { margin: 0; min-height: 1.25rem; font-size: 0.85rem; color: var(--text-primary); }
+
+.account-trial-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--button-bg) 35%, var(--border-color));
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--button-bg) 7%, transparent);
+}
+
+.account-trial-offer h3 { margin: 0; }
+.account-trial-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--button-bg);
+  cursor: pointer;
+  text-align: left;
+}
+.account-trial-toggle span { flex: 1; font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
+.account-trial-chevron { transition: transform 0.15s ease; }
+.account-trial-toggle[aria-expanded='true'] .account-trial-chevron { transform: rotate(180deg); }
+.account-trial-offer p { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); }
+.account-trial-offer p.account-trial-fineprint { font-size: 0.75rem; color: var(--text-tertiary, var(--text-secondary)); }
+
+/* The app's default button styling must not paint the heading toggle. */
+.account-trial-offer button.account-trial-toggle {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--button-bg) !important;
+  min-height: 0;
+  transform: none !important;
+}
+
+/* Granted Premium must not read as a paid plan. */
+.account-plan-badge-included {
+  border: 1px dashed #7c3aed !important;
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
+}
+.dark-mode .account-plan-badge-included { background: #2e1065 !important; color: #ddd6fe !important; border-color: #a78bfa !important; }

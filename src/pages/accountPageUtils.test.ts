@@ -38,7 +38,7 @@ describe("accountPageUtils", () => {
   });
 
   test("covers beta override, downgrade, promo, and null billing copy", () => {
-    expect(getBillingSupportCopy("beta_override", true, false)).toContain("beta override path");
+    expect(getBillingSupportCopy("beta_override", true, false)).toContain("included on your account");
     expect(getBillingSupportCopy("stripe", false, false)).toBe(PRICING_COPY.downgradeSummary);
     expect(getBillingSupportCopy("stripe", true, true)).toContain("Annual intro pricing");
     expect(getBillingSupportCopy("stripe", true, false)).toBeNull();
