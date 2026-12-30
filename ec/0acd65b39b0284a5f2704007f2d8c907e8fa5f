@@ -1,0 +1,19 @@
+server/flags.json
+  s_ca61c332ca4843::t_09d5dbf522a14d 16-22,24-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec0acd65b39b0284a5f2704007f2d8c907e8fa5f",
+  "prompts": {},
+  "sessions": {
+    "s_ca61c332ca4843": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc712a5f-e881-484f-b704-b891a3773b12",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
