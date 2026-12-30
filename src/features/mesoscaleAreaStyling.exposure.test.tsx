@@ -35,7 +35,7 @@ describe('mesoscale area styling exposure', () => {
     expect(styles[1].getFill() === null).toBe(exposed);
   });
 
-  test('production keeps area styling off', () => {
-    expect(flag('mesoscaleAreaStyling', 'production')).toBe(false);
+  test('production has area styling on', () => {
+    expect(flag('mesoscaleAreaStyling', 'production')).toBe(true);
   });
 });

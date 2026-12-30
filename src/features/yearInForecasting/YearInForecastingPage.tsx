@@ -1,8 +1,8 @@
 /**
  * Year in Forecasting route (`/year-in-forecasting`), gated behind the `yearInForecasting` flag.
  *
- * Signed-out visitors and signed-in users with fewer than `PERSONAL_RECAP_MIN_FORECASTS` forecasts
- * this year get the generic recap (`GenericYearView`). Signed-in users with enough forecasts get the
+ * Signed-out visitors and signed-in users with no saved activity yet
+ * get the generic recap (`GenericYearView`). Signed-in users with any saved activity get the
  * personal stage experience from `useYearRecapData`, which is the single data-source seam. Loading,
  * auth-disabled, auth-error, and data-error states keep their own gates. Assets, journey state,
  * keyboard, gestures, and the view live in focused sibling modules.

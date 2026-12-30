@@ -47,13 +47,13 @@ describe('forecast workspace product contract', () => {
   });
 
   const EXPECTED_EXPOSED: Record<BuildTarget, string[]> = {
-    production: ['severe'],
+    production: ['severe', 'mesoscale', 'winter', 'custom'],
     staging: ['severe'],
     beta: ['severe', 'mesoscale', 'winter', 'custom'],
     local: ['severe', 'mesoscale', 'winter', 'custom'],
   };
 
-  test.each(BUILD_TARGETS)('exposes Severe and gates Custom, Mesoscale, and Winter on the %s target', (target: BuildTarget) => {
+  test.each(BUILD_TARGETS)('exposes the expected workspaces on the %s target', (target: BuildTarget) => {
     const expected = EXPECTED_EXPOSED[target];
     expect(getExposedForecastWorkspaces(target).map((workspace) => workspace.id)).toEqual(expected);
   });
@@ -104,10 +104,10 @@ describe('forecast workspace product contract', () => {
     expect(getForecastWorkspace('severe')?.productType).toBe('severe');
     expect(getForecastWorkspace('custom')?.productType).toBe('custom');
     expect(isForecastWorkspaceExposed(getForecastWorkspace('severe')!, 'production')).toBe(true);
-    expect(isForecastWorkspaceExposed(getForecastWorkspace('mesoscale')!, 'production')).toBe(false);
-    expect(isForecastWorkspaceExposed(getForecastWorkspace('winter')!, 'production')).toBe(false);
-    // #914 ships the route contract only: no future workspace opens on a release target.
-    expect(isForecastWorkspaceExposed(getForecastWorkspace('custom')!, 'production')).toBe(false);
+    expect(isForecastWorkspaceExposed(getForecastWorkspace('mesoscale')!, 'production')).toBe(true);
+    expect(isForecastWorkspaceExposed(getForecastWorkspace('winter')!, 'production')).toBe(true);
+    // Custom and Mesoscale shipped in v2; staging stays off.
+    expect(isForecastWorkspaceExposed(getForecastWorkspace('custom')!, 'production')).toBe(true);
     expect(isForecastWorkspaceExposed(getForecastWorkspace('custom')!, 'staging')).toBe(false);
     expect(getForecastWorkspace('custom')?.exposureKey).toBe('customWorkspace');
     // The library feature gate must not decide whether the editor route registers.

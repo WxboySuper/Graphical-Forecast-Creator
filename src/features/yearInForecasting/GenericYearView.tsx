@@ -1,6 +1,6 @@
 /**
  * Generic Year in Forecasting recap. The page shows it to signed-out visitors and to signed-in
- * users with fewer than three forecasts this year. `?view=generic` (development builds) opens it
+ * users with no saved activity yet. `?view=generic` (development builds) opens it
  * directly before the auth gate.
  *
  * Six scenes read fixed public weather and community totals from `genericData.ts`. Each scene
@@ -11,7 +11,6 @@ import { useEffect, useState, type CSSProperties, type ElementType } from 'react
 import { ArrowLeft, ArrowRight, CloudHail, Wind } from 'lucide-react';
 import { Link } from 'react-router';
 import { loadExperienceFonts } from './fonts';
-import { PERSONAL_RECAP_MIN_FORECASTS } from './genericData';
 import { MONTH_SHORT } from './format';
 import {
   GENERIC_REPORT_SOURCE,
@@ -301,7 +300,7 @@ const NudgeScene: React.FC<GenericSceneProps> = ({ signedIn = false }) => (
       </h1>
       {signedIn ? (
         <>
-          <p className="yif-lede">Once you have saved {PERSONAL_RECAP_MIN_FORECASTS} forecasts this year, your own recap opens here.</p>
+          <p className="yif-lede">Once you have saved a forecast this year, your own recap opens here.</p>
           <div className="yif-generic__actions">
             <Link className="yif-btn yif-btn--primary" to="/forecast">
               Make a forecast
