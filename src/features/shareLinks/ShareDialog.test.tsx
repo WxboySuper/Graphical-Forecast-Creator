@@ -103,7 +103,7 @@ it('includes the workflow discussion on Day 5 without sharing Day 4 maps', async
     5: { ...day, data: { 'day4-8': new Map() }, day: 5 },
   } } as ForecastCycle;
   reply({ limit: 3, links: [] });
-  reply({ link });
+  reply({ link }, 201);
   const props = { template: getWorkflowTemplateById('severe-day4-8') };
   render(<ShareDialog cycle={grouped} workspace="severe" uid="owner" {...props} />);
   fireEvent.click(screen.getByText('Share'));
@@ -120,11 +120,13 @@ it('filters low probability outlooks that are not valid for the selected day', a
     4: { ...day, day: 4, metadata: { ...day.metadata, lowProbabilityOutlooks: ['tornado'] }, data: { 'day4-8': new Map() } },
   } } as unknown as ForecastCycle;
   reply({ limit: 3, links: [] });
-  reply({ link });
+  reply({ link }, 201);
   render(<ShareDialog cycle={day4Cycle} workspace="severe" uid="owner" />);
   fireEvent.click(screen.getByText('Share'));
-  fireEvent.click(await screen.findByText('Create link'));
-  await screen.findByText('Copy link');
+  const create = await screen.findByText('Create link');
+  await waitFor(() => expect(create).toBeEnabled());
+  fireEvent.click(create);
+  await waitFor(() => expect(fetchBetaApi).toHaveBeenCalledTimes(2));
   const body = JSON.parse((fetchBetaApi as jest.Mock).mock.calls[1][1].body);
   expect(body.snapshot.days[0].lowProbabilityOutlooks).toEqual([]);
 });
