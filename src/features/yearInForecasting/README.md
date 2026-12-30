@@ -2,7 +2,7 @@
 
 Personal recap for issue #1858 at `/year-in-forecasting`. The `yearInForecasting`
 flag (`server/flags.json`, default false) controls exposure: on for the local and
-production targets, off on open beta. Merge this production switch only with the release.
+beta and production targets. Merge this switch only on release day, so both launch together.
 
 ## Review locally
 
