@@ -1,0 +1,21 @@
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_692dbc3a02f735::t_b2a10efcaa6bed 77
+cloudflare/beta-clerk-d1-worker.mjs
+  s_692dbc3a02f735::t_b2a10efcaa6bed 2222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5361ee04263d1dc4f4423ca79eefd32f7c0975d7",
+  "prompts": {},
+  "sessions": {
+    "s_692dbc3a02f735": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c848-760e-79e3-8fef-cb073dec5272",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
