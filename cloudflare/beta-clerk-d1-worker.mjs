@@ -2226,7 +2226,6 @@ export default {
 export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, reportPaidEntitlementLoss, clearAuthCache: () => clearAuthProfileCache() };
 
 async function runShareLinkPurge(env, ctx) {
-  if (!env.DB) return;
   try {
     await purgeExpiredShareLinks(env.DB);
   } catch (error) {
