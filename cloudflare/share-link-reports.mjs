@@ -37,7 +37,9 @@ export async function reportShareLink(request, env, id) {
 export async function disableShareLink(request, env, user) {
   if (!isAdminUser(env, user)) return json({ error: 'Admin access denied.' }, 403);
   let body;
-  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+  const bytes = await readLimitedBody(request, 4 * 1024);
+  if (bytes === null) return json({ error: 'Request body is too large.' }, 413);
+  try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return json({ error: 'Invalid request.' }, 400); }
   if (typeof body?.id !== 'string' || !LINK_ID.test(body.id)) return json({ error: 'Invalid link ID.' }, 400);
   const { meta } = await env.DB.prepare('UPDATE share_links SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL').bind(new Date().toISOString(), body.id).run();
   return meta.changes ? json({ disabled: true }) : unavailable();
