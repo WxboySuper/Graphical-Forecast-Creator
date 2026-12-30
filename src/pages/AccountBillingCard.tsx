@@ -3,7 +3,7 @@
  * request state, and delegates billing operations to the account controller.
  */
 import React, { useState } from 'react';
-import { Crown, LoaderCircle } from 'lucide-react';
+import { Crown, Gift, LoaderCircle } from 'lucide-react';
 import { MARKETING_PRICING_URL } from '../config/marketingLinks';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -149,11 +149,8 @@ export const AccountBillingCard: React.FC = () => {
   if (entitlementStatus === 'loading') {
     return <BillingCardLoading />;
   }
-  // Included Premium has no subscription behind it, so it carries no price and no trial.
-  const included = effectiveSource === 'beta_override' && !['active', 'trialing'].includes(billingStatus);
-  const shownInterval = included ? null : planInterval;
-  const currentPlanPrice = getCurrentPlanPrice(premiumActive, shownInterval, monthlyDisplayPrice, annualDisplayPrice);
-  const planLabel = getPlanLabel(premiumActive, shownInterval, effectiveSource);
+  const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
+  const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
   // Beta access does not end with a Stripe subscription, so no end date applies to it.
   const cancellationCopy = effectiveSource === 'beta_override'
@@ -162,7 +159,7 @@ export const AccountBillingCard: React.FC = () => {
   const hideTrialStatus = !premiumTrialEnabled && trialEnd && ['trialing', 'paused'].includes(billingStatus);
   const displayBillingStatus = cancellationCopy ? 'canceling' : hideTrialStatus
     ? (premiumActive ? 'active' : 'inactive') : billingStatus === 'pending_verification'
-      ? (premiumActive ? 'active' : 'verifying') : billingStatus;
+      ? (premiumActive ? 'active' : 'inactive') : billingStatus;
 
   /** Opens the Stripe billing portal and surfaces failures in the card. */
   const handleOpenPortal = async (trialCard?: boolean) => {
@@ -228,27 +225,32 @@ export const AccountBillingCard: React.FC = () => {
         {!premiumActive && !checkoutEnabled ? (
           <p className="text-sm text-muted-foreground">Upgrading is not available on this deployment yet.</p>
         ) : null}
-        {premiumTrialEnabled && effectiveSource !== 'beta_override' && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
-          <div className="account-trial-offer">
-            <h3>Try Premium free for one month</h3>
+        {premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
+          <section className="account-trial-offer">
+            <div className="account-trial-heading">
+              <Gift className="h-5 w-5" aria-hidden="true" />
+              <h3>Try Premium free for one month</h3>
+            </div>
             {billingStatus === 'active' ? (
               <>
                 <p>No new card is needed. Start 30 free days on your current subscription. Your plan resumes at its regular price after the trial if a card is on file.</p>
-                <Button disabled={submittingPlan !== null} onClick={() => void handleCheckout(planInterval ?? 'monthly', 'no_card')}>
-                  Start trial on current subscription
-                </Button>
+                <div className="account-button-row">
+                  <Button disabled={submittingPlan !== null} onClick={() => void handleCheckout(planInterval ?? 'monthly', 'no_card')}>
+                    Start trial on current subscription
+                  </Button>
+                </div>
               </>
             ) : (
               <>
                 <p>Get 30 days of Premium free. No card is needed. You only pay after the trial if you add a card. Without a card, Premium pauses and you can still view your saved products.</p>
-                <p>Monthly renewal costs {monthlyDisplayPrice}.</p>
                 <div className="account-button-row">
                   <Button disabled={submittingPlan !== null} onClick={() => void handleCheckout('monthly', 'no_card')}>Start without a card</Button>
                   <Button variant="outline" disabled={submittingPlan !== null} onClick={() => void handleCheckout('monthly', 'with_card')}>Start and add a card</Button>
                 </div>
+                <p className="account-trial-fineprint">Monthly renewal costs {monthlyDisplayPrice}.</p>
               </>
             )}
-          </div>
+          </section>
         ) : null}
         {premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? (
           <div>

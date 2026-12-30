@@ -477,12 +477,14 @@
 .account-trial-offer {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 1rem;
-  border: 1px solid var(--border-color);
-  border-radius: 0.75rem;
+  gap: 0.75rem;
+  padding: 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--button-bg) 35%, var(--border-color));
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--button-bg) 7%, transparent);
 }
 
-.account-trial-offer h3 { margin: 0; font-size: 1rem; font-weight: 600; }
-.account-trial-offer p { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
-.account-trial-offer > button { align-self: flex-start; }
+.account-trial-heading { display: flex; align-items: center; gap: 0.6rem; color: var(--button-bg); }
+.account-trial-heading h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
+.account-trial-offer p { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); }
+.account-trial-offer p.account-trial-fineprint { font-size: 0.75rem; color: var(--text-tertiary, var(--text-secondary)); }

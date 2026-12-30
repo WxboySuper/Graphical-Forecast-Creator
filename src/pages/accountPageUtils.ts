@@ -52,7 +52,7 @@ export const getPlanLabel = (
   if (!premiumActive) return "Free Plan";
   if (planInterval === "annual") return "Premium Annual";
   if (planInterval === "monthly") return "Premium Monthly";
-  return effectiveSource === "beta_override" ? "Premium (Included)" : "Premium";
+  return effectiveSource === "beta_override" ? "Premium Beta Access" : "Premium";
 };
 
 /** Returns the short helper copy used under the billing summary grid. */

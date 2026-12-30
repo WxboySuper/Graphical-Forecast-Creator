@@ -39,7 +39,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
-- **Account billing card:** Included Premium is described in plain words without a trial offer, a migrated subscription shows as verifying, and the free trial offer is laid out properly.
+- **Account billing card:** The billing status shows active instead of an internal verification code, the included-Premium note is in plain words, and the free trial offer has its own clear panel.
 
 <!-- Production fixes for the stable v3.x line go here. -->
 
