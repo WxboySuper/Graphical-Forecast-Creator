@@ -351,10 +351,10 @@ test('only an admin can disable a link, and disabled links look unknown', async 
 });
 
 test('admin disable rejects request bodies over the small JSON limit', async () => {
-  const env = await createEnv({ ADMIN_CLERK_ID_ALLOWLIST: USER });
-  const id = 'A'.repeat(22);
+  const env = await createEnv({ ADMIN_CLERK_ID_ALLOWLIST: 'admin_user' });
+  const id = await createId(env);
   const body = JSON.stringify({ id, ignored: 'x'.repeat(8 * 1024) });
-  const response = await call(env, '/api/admin/share-links/disable', { method: 'POST', body });
+  const response = await call(env, '/api/admin/share-links/disable', { method: 'POST', user: 'admin_user', body });
   assert.equal(response.status, 413);
 });
 
