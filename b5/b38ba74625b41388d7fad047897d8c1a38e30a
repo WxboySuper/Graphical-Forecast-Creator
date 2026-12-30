@@ -1,0 +1,123 @@
+.github/workflows/release-beta.yml
+  s_1dd59cc88d6561::t_9002fb6bdd852e 66,69-75
+CHANGELOG.md
+  s_12f9c1f5d36da8::t_bfaeab91caa5e0 10-13,16-17,48,73-74,165,217
+THIRD_PARTY_NOTICES.md
+  s_1dd59cc88d6561::t_b11cf3711720c5 82
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_1dd59cc88d6561::t_999f3f4d34c76b 1470-1494
+cloudflare/maintenance/worker.mjs
+  s_1dd59cc88d6561::t_b46ac8b12e98d0 10,13
+cloudflare/maintenance/worker.test.mjs
+  s_1dd59cc88d6561::t_bd57148c1e3593 14-16,23-25
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_1dd59cc88d6561::t_dd8439d77d8e80 62
+cloudflare/wrangler.marketing.jsonc
+  s_1dd59cc88d6561::t_2d4d2b444db08f 19
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_1dd59cc88d6561::t_1891511156375b 7-9,15-16,24,74-75,79-81
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_1dd59cc88d6561::t_40cae51ee16f39 40,45-47,77-81
+docs/agents/feature-exposure.md
+  s_1dd59cc88d6561::t_4383d2363d42fc 44,59
+docs/agents/release-ops.md
+  s_1dd59cc88d6561::t_86748a265d636a 80-81,99,125
+docs/architecture/forecast-workspace-boundaries.md
+  s_1dd59cc88d6561::t_a5694714d813b6 23,272
+docs/architecture/forecast-workspace-route-state-914.md
+  s_1dd59cc88d6561::t_d7ec3783f75d48 12-13,54
+docs/guide/01-what-is-gfc.md
+  s_1dd59cc88d6561::t_8534f0cd8e20cf 31
+docs/guide/05-feature-gating.md
+  s_1dd59cc88d6561::t_40573c8ab44b64 20
+docs/guide/08-product-and-data-reference.md
+  s_1dd59cc88d6561::t_a457670e5bcbf9 11
+docs/operations/cutover-runbook.md
+  s_1dd59cc88d6561::t_471b409cb286df 23,25,125-126,129-130,197,344-345
+docs/operations/v3-api-parity.md
+  s_1dd59cc88d6561::t_b88a571bacf8e6 80
+docs/research/beta-clerk-auth-migration.md
+  s_1dd59cc88d6561::t_28f13e77e8b30e 32
+e2e/map-pointer-pan.spec.ts
+  s_1dd59cc88d6561::t_5bf300e91e99f9 1-87
+marketing/src/data/releases.json
+  s_1dd59cc88d6561::t_b3c25049761882 2-87,323
+marketing/src/pages/updates.html
+  s_1dd59cc88d6561::t_40767f2a58352b 7
+package.json
+  s_1dd59cc88d6561::t_6a2c285037ad6f 3
+privacy_policy.md
+  s_1dd59cc88d6561::t_0758f3612a3293 2,14,17,20-23,25,38,58-60,68
+scripts/flags-production-parity.test.mjs
+  s_1dd59cc88d6561::t_bdf384f1a86ae5 1-21
+scripts/lib/beta-release-mode.test.mjs
+  s_1dd59cc88d6561::t_0955dc4a8389bb 1-54
+scripts/marketing/build.mjs
+  s_1dd59cc88d6561::t_12a658ce05f98d 223-224
+scripts/marketing/build.test.mjs
+  s_1dd59cc88d6561::t_248b38a963d09a 131-135,138-150
+scripts/premium-trial-release.test.mjs
+  s_1dd59cc88d6561::t_98ce2ba97eadb9 1-44
+scripts/prepare-production-clerk-d1-config.test.mjs
+  s_1dd59cc88d6561::t_52f56eb5e21b33 47,50-51
+scripts/resolve-production-auth-backend.test.mjs
+  s_1dd59cc88d6561::t_daff04769bf43e 103,108,112,121-134
+server/flags.json
+  s_1dd59cc88d6561::t_4d1933545bc09c 16,18-22,24-26,28
+server/package-lock.json
+  s_1dd59cc88d6561::t_1e350d44f79841 11,307-309,788-790,793,825-827,837-839,843,845-848,855-857,861,871-873,876-877,884-886,891,2189-2191
+server/package.json
+  s_1dd59cc88d6561::t_241bac82d7f893 13
+src/App.forecastWorkspaceGating.test.tsx
+  s_1dd59cc88d6561::t_836d1b6f11874c 11,160-161
+src/components/Map/accessibleMapConfig.ts
+  s_1dd59cc88d6561::t_6590d793acb474 11,43,55-57
+src/config/forecastWorkspaces.test.ts
+  s_1dd59cc88d6561::t_d4d8558d9af6ef 50,56,107-110
+src/features/mesoscaleAreaStyling.exposure.test.tsx
+  s_1dd59cc88d6561::t_681667443dbbd5 38-39
+src/features/monitorMesoscale.exposure.test.tsx
+  s_1dd59cc88d6561::t_98e6c6c2fda2ef 10,27
+src/features/yearInForecasting/GenericYearView.test.tsx
+  s_1dd59cc88d6561::t_1dc0c6a5d7f46b 61
+src/features/yearInForecasting/GenericYearView.tsx
+  s_1dd59cc88d6561::t_7854ea4549cb1f 3,303
+src/features/yearInForecasting/README.md
+  s_1dd59cc88d6561::t_0fce870ad315a8 3-5
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_1dd59cc88d6561::t_9a244e4b792078 4-5
+src/pages/CloudLibraryPage.test.tsx
+  s_1dd59cc88d6561::t_54a38d05ba2f46 592,751
+src/pages/cloudLibraryWorkspace.test.ts
+  s_1dd59cc88d6561::t_32fe3d973fd542 67-70,73,76-77,106-108,139,142,144-145
+src/pages/gated/CustomProductsPage.test.tsx
+  s_1dd59cc88d6561::t_d14005fed83e24 131
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_1dd59cc88d6561::t_e704cdd4aaa868 34,36,66,68-70
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_1dd59cc88d6561::t_854231fd2eabe4 55-57,73,93,99,106-108,115-116,119,126-128,137,151-152,164-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b5b38ba74625b41388d7fad047897d8c1a38e30a",
+  "prompts": {},
+  "sessions": {
+    "s_12f9c1f5d36da8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c59c54ab-02d1-4ca0-b6d5-6d5e0214b697",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_1dd59cc88d6561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb4b525e-39b6-4d89-b8d9-b226664fed13",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
