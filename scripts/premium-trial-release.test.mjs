@@ -37,8 +37,8 @@ test('the generated v3 production Worker enables both Premium trial checkout opt
   assert.equal(trial.trialChoice(disabled, 'no_card'), false);
 });
 
-test('beta does not enable the Premium trial', async () => {
+test('beta enables the Premium trial with production', async () => {
   const env = { ...parseJsonc(readConfig('wrangler.beta.clerk-d1.jsonc')).vars };
-  assert.equal((await billingConfig(env)).premiumTrialEnabled, undefined);
-  assert.equal(trial.trialChoice(env, 'no_card'), false);
+  assert.equal((await billingConfig(env)).premiumTrialEnabled, true);
+  assert.equal(trial.trialChoice(env, 'no_card'), true);
 });
