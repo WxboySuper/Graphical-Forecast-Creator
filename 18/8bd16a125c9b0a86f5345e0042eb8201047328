@@ -1,0 +1,19 @@
+cloudflare/beta-worker-route-tags.test.mjs
+  s_b6690b838b1062::t_7af4db1af4b089 44-48,50-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "188bd16a125c9b0a86f5345e0042eb8201047328",
+  "prompts": {},
+  "sessions": {
+    "s_b6690b838b1062": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c867-6e99-7243-8a18-b57eb9e9bd8b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
