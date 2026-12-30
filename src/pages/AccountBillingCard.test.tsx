@@ -208,3 +208,43 @@ describe('AccountBillingCard live subscription', () => {
     expect(screen.getByRole('button', { name: /manage subscription/i })).toBeInTheDocument();
   });
 });
+
+describe('AccountBillingCard for an account with included Premium', () => {
+  const included = {
+    ...baseEntitlement,
+    premiumActive: true,
+    premiumTrialEnabled: true,
+    effectiveSource: 'beta_override',
+    billingStatus: 'pending_verification',
+    planInterval: 'monthly',
+    openCheckout: jest.fn(),
+  };
+
+  it('shows plain wording instead of internal billing terms', () => {
+    mockUseEntitlement.mockReturnValue(included);
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText(/pending_verification|beta override/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Premium (Included)')).toBeInTheDocument();
+    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(screen.getByText(/premium is included on your account/i)).toBeInTheDocument();
+  });
+
+  it('does not offer a free trial or a price', () => {
+    mockUseEntitlement.mockReturnValue(included);
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText(/try premium free/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Included')).toBeInTheDocument();
+  });
+
+  it('says a migrated subscription is still being verified', () => {
+    mockUseEntitlement.mockReturnValue({ ...baseEntitlement, billingStatus: 'pending_verification', openCheckout: jest.fn() });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('verifying')).toBeInTheDocument();
+  });
+});
