@@ -41,10 +41,14 @@ test('unmatched paths share one fixed value and unknown methods collapse to OTHE
 });
 
 test('every literal /api route the beta Worker dispatches has a route label', async () => {
-  const source = await readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8');
+  const sources = await Promise.all([
+    'beta-clerk-d1-worker.mjs',
+    'share-links.mjs',
+    'share-link-reports.mjs',
+  ].map((file) => readFile(new URL(`./${file}`, import.meta.url), 'utf8')));
   // Matches bare paths and the "METHOD /api/..." keys of the route tables.
-  const literals = [...new Set([...source.matchAll(/'(?:(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) )?(\/api\/[^'\s]*)'/g)].map((match) => match[1]))];
-  assert.ok(literals.length >= 24, `the Worker source should expose its literal API routes, found ${literals.length}`);
+  const literals = [...new Set(sources.flatMap((source) => [...source.matchAll(/'(?:(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) )?(\/api\/[^'\s]*)'/g)].map((match) => match[1])))];
+  assert.ok(literals.length >= 25, `the Worker route sources should expose their literal API routes, found ${literals.length}`);
   for (const path of literals) {
     assert.notEqual(betaApiRouteTags('GET', path).route, 'unknown', `${path} needs a route pattern in beta-worker-route-tags.mjs`);
   }
