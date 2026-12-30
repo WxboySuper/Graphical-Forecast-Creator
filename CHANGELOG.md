@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Production redeploy:** Carries the no-version-bump production redeploy into the next major line.
 - **Account page:** Carries the 3.0 billing card and empty-account notice fixes into the next major line.
 
 #### Added
