@@ -58,7 +58,7 @@ describe('generic year preview', () => {
 
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href', '/forecast');
-    expect(screen.getByText(/your own recap opens here/i)).toBeInTheDocument();
+    expect(screen.getByText("Once you have saved a forecast this year, your own recap opens here.")).toBeInTheDocument();
   });
 
   test('requires the generic query and development mode', () => {

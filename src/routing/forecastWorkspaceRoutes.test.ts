@@ -52,9 +52,10 @@ describe('forecast workspace route contract', () => {
   test('returns only exposed canonical routes for each build target', () => {
     expect(getExposedForecastWorkspacePaths('production')).toEqual([
       '/forecast/severe',
+      '/forecast/mesoscale',
+      '/forecast/winter',
+      '/forecast/custom',
     ]);
-    // #914 ships the contract only: Custom stays out of release builds but
-    // remains exercisable where the workspace is switched on.
     expect(getExposedForecastWorkspacePaths('local')).toEqual([
       '/forecast/severe',
       '/forecast/mesoscale',
@@ -69,10 +70,9 @@ describe('forecast workspace route contract', () => {
 
     expect(routePaths).toEqual(exposedPaths);
     expect(exposedPaths).not.toContain('/forecast/tropical');
-    if (target === 'production' || target === 'staging') {
+    if (target === 'staging') {
       expect(exposedPaths).toEqual(['/forecast/severe']);
     } else {
-      // Mesoscale and Winter are in beta early access; Custom is exercisable on beta and local.
       expect(exposedPaths).toEqual(['/forecast/severe', '/forecast/mesoscale', '/forecast/winter', '/forecast/custom']);
     }
   });
@@ -90,41 +90,42 @@ describe('forecast workspace route contract', () => {
     expect(resolveRouteForecastWorkspace('/forecast/severe/')?.id).toBe('severe');
     // Legacy entry points resolve only when the owning workspace is exposed.
     expect(resolveRouteForecastWorkspace('/forecast')?.id).toBe('severe');
-    expect(resolveExposedForecastWorkspacePath('/forecast/mesoscale', 'production')).toBeUndefined();
+    expect(resolveExposedForecastWorkspacePath('/forecast/mesoscale', 'staging')).toBeUndefined();
     expect(resolveExposedLegacyForecastWorkspacePath('/forecast', 'production')?.id).toBe('severe');
   });
 
   test('registers exposed workspaces from validated route records', () => {
     const routes = getExposedForecastWorkspaceRoutes('production');
-    expect(routes.map((route) => route.id)).toEqual(['severe']);
+    expect(routes.map((route) => route.id)).toEqual(['severe', 'mesoscale', 'winter', 'custom']);
     const betaRoutes = getExposedForecastWorkspaceRoutes('beta');
     expect(betaRoutes.map((route) => route.id)).toEqual(['severe', 'mesoscale', 'winter', 'custom']);
     for (const route of betaRoutes) {
       expect(route.path).toBe(`/forecast/${route.routePath}`);
     }
     // Unexposed workspaces never produce a route record.
-    expect(routes.some((route) => route.id === 'mesoscale')).toBe(false);
-    expect(routes.some((route) => route.id === 'custom')).toBe(false);
+    const stagingRoutes = getExposedForecastWorkspaceRoutes('staging');
+    expect(stagingRoutes.some((route) => route.id === 'mesoscale')).toBe(false);
+    expect(stagingRoutes.some((route) => route.id === 'custom')).toBe(false);
   });
 
   test('supports cloud loads only for workspaces with a registered exposed editor route', () => {
     expect(isSupportedCloudLoadWorkspace('severe', getForecastWorkspace('severe'))).toBe(true);
     expect(isSupportedCloudLoadWorkspace('custom', getForecastWorkspace('custom'))).toBe(true);
     // A gated workspace has no editor route to open the payload in.
-    expect(isSupportedCloudLoadWorkspace('custom', getForecastWorkspace('custom'), 'production')).toBe(false);
-    expect(isSupportedCloudLoadWorkspace('mesoscale', getForecastWorkspace('mesoscale'))).toBe(false);
+    expect(isSupportedCloudLoadWorkspace('custom', getForecastWorkspace('custom'), 'staging')).toBe(false);
+    expect(isSupportedCloudLoadWorkspace('mesoscale', getForecastWorkspace('mesoscale'), 'staging')).toBe(false);
     expect(isSupportedCloudLoadWorkspace('tropical', getForecastWorkspace('tropical'))).toBe(false);
     expect(isSupportedCloudLoadWorkspace('winter', getForecastWorkspace('winter'))).toBe(true);
-    expect(isSupportedCloudLoadWorkspace('winter', getForecastWorkspace('winter'), 'production')).toBe(false);
+    expect(isSupportedCloudLoadWorkspace('winter', getForecastWorkspace('winter'), 'production')).toBe(true);
     expect(isSupportedCloudLoadWorkspace('severe', undefined)).toBe(false);
     expect(isSupportedCloudLoadWorkspace('severe', getForecastWorkspace('custom'))).toBe(false);
   });
 
   test('routes direct gated URLs to the unavailable page and keeps unknown paths unregistered', () => {
     expect(resolveUnavailableForecastWorkspacePath('/forecast/tropical', 'production')?.id).toBe('tropical');
-    expect(resolveUnavailableForecastWorkspacePath('/forecast/mesoscale', 'production')?.id).toBe('mesoscale');
-    expect(resolveUnavailableForecastWorkspacePath('/forecast/winter', 'production')?.id).toBe('winter');
-    expect(resolveUnavailableForecastWorkspacePath('/forecast/custom', 'production')?.id).toBe('custom');
+    expect(resolveUnavailableForecastWorkspacePath('/forecast/mesoscale', 'staging')?.id).toBe('mesoscale');
+    expect(resolveUnavailableForecastWorkspacePath('/forecast/winter', 'production')).toBeUndefined();
+    expect(resolveUnavailableForecastWorkspacePath('/forecast/custom', 'staging')?.id).toBe('custom');
     // Exposed editors never count as unavailable.
     expect(resolveUnavailableForecastWorkspacePath('/forecast/severe', 'production')).toBeUndefined();
     expect(resolveUnavailableForecastWorkspacePath('/forecast/custom', 'beta')).toBeUndefined();
@@ -133,7 +134,7 @@ describe('forecast workspace route contract', () => {
     expect(resolveRouteForecastWorkspace('/forecast/unknown', 'production')).toBeUndefined();
 
     const unavailable = getUnavailableForecastWorkspaceRoutes('production');
-    expect(unavailable.map((route) => route.id)).toEqual(['mesoscale', 'tropical', 'winter', 'custom']);
+    expect(unavailable.map((route) => route.id)).toEqual(['tropical']);
     for (const route of unavailable) {
       expect(route.path).toBe(`/forecast/${route.routePath}`);
     }
@@ -147,8 +148,8 @@ describe('forecast workspace route contract', () => {
     expect(getExposedForecastWorkspacePaths('beta')).toContain('/forecast/winter');
     expect(resolveExposedForecastWorkspacePath('/forecast/winter', 'beta')?.id).toBe('winter');
     expect(getUnavailableForecastWorkspaceRoutes('beta').map((route) => route.id)).not.toContain('winter');
-    // The beta and local builds expose Winter; staging and production stay off.
-    expect(getExposedForecastWorkspaceRoutes('production').map((route) => route.id)).not.toContain('winter');
+    // Winter is exposed on local, beta, and production, while staging stays off.
+    expect(getExposedForecastWorkspaceRoutes('production').map((route) => route.id)).toContain('winter');
     expect(getExposedForecastWorkspaceRoutes('staging').map((route) => route.id)).not.toContain('winter');
     expect(getExposedForecastWorkspaceRoutes('local').map((route) => route.id)).toContain('winter');
   });
@@ -159,5 +160,13 @@ describe('forecast workspace route contract', () => {
     expect(getExposedForecastWorkspaceRoutes('beta').map((route) => route.id)).not.toContain('winter');
     expect(resolveExposedForecastWorkspacePath('/forecast/winter', 'beta')).toBeUndefined();
     expect(resolveUnavailableForecastWorkspacePath('/forecast/winter', 'beta')?.id).toBe('winter');
+  });
+
+  test('keeps Winter unavailable on staging while its flag is off', () => {
+    withFlag('winterWorkspace', false, 'staging');
+
+    expect(getExposedForecastWorkspaceRoutes('staging').map((route) => route.id)).not.toContain('winter');
+    expect(resolveExposedForecastWorkspacePath('/forecast/winter', 'staging')).toBeUndefined();
+    expect(resolveUnavailableForecastWorkspacePath('/forecast/winter', 'staging')?.id).toBe('winter');
   });
 });

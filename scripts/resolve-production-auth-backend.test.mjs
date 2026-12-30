@@ -100,19 +100,33 @@ test('the CLI reads GITHUB_REF and leaves firebase runs from main unaffected', (
   }
 });
 
-test('the CLI fails the run for clerk-d1 and writes no outputs', () => {
+test('the CLI fails a clerk-d1 run from main and writes no outputs', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'gfc-auth-backend-'));
   try {
     const output = path.join(dir, 'github-output');
     assert.throws(() => execFileSync(process.execPath, [script], {
-      env: { ...process.env, AUTH_BACKEND: 'clerk-d1', GITHUB_OUTPUT: output },
+      env: { ...process.env, AUTH_BACKEND: 'clerk-d1', GITHUB_REF: 'refs/heads/main', GITHUB_OUTPUT: output },
       stdio: 'pipe',
     }), (error) => {
       assert.equal(error.status, 1);
-      assert.match(String(error.stderr), /::error::The production Clerk\+D1 release path is not enabled yet/);
+      assert.match(String(error.stderr), /::error::clerk-d1 releases must run from a stable\/\*\* branch/);
       return true;
     });
     assert.equal(existsSync(output), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the CLI opens clerk-d1 from a stable line now that the hostname is set', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gfc-auth-backend-'));
+  try {
+    const output = path.join(dir, 'github-output');
+    execFileSync(process.execPath, [script], {
+      env: { ...process.env, AUTH_BACKEND: 'clerk-d1', GITHUB_REF: 'refs/heads/stable/3.x', GITHUB_OUTPUT: output },
+      stdio: 'pipe',
+    });
+    assert.equal(readFileSync(output, 'utf8'), 'auth_backend=clerk-d1\nwrangler_config=cloudflare/wrangler.production.clerk-d1.jsonc\n');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

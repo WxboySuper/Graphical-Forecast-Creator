@@ -64,24 +64,17 @@ describe('cloud library workspace boundaries', () => {
     makeCycle('winter-1', 'winter'),
   ];
 
-  it('keeps gated and future saves in All without dedicated tabs on production', () => {
+  it.each([
+    ['staging', false, []],
+    ['local', true, [{ id: 'custom', label: 'Custom', cycleCount: 1 }]],
+  ] as const)('shows Winter, and Custom only where exposed, on %s', (target, winterShown, extraTabs) => {
     const cycles = mixedCycles();
 
-    expect(getCloudLibraryTabs(cycles, 'production')).toEqual([
+    expect(getCloudLibraryTabs(cycles, target)).toEqual([
       { id: 'all', label: 'All', cycleCount: 6 },
       { id: 'severe', label: 'Severe', cycleCount: 2 },
-    ]);
-    expect(filterCloudCyclesByWorkspace(cycles, 'all')).toHaveLength(6);
-  });
-
-  it('gives Custom a dedicated tab only where its workspace route is exposed', () => {
-    const cycles = mixedCycles();
-
-    expect(getCloudLibraryTabs(cycles, 'local')).toEqual([
-      { id: 'all', label: 'All', cycleCount: 6 },
-      { id: 'severe', label: 'Severe', cycleCount: 2 },
-      { id: 'winter', label: 'Winter', cycleCount: 1 },
-      { id: 'custom', label: 'Custom', cycleCount: 1 },
+      ...(winterShown ? [{ id: 'winter', label: 'Winter', cycleCount: 1 }] : []),
+      ...extraTabs,
     ]);
     expect(filterCloudCyclesByWorkspace(cycles, 'all')).toHaveLength(6);
   });
@@ -110,9 +103,9 @@ describe('cloud library workspace boundaries', () => {
     expect(getCloudLibraryWorkspacePath('all')).toBe(getDefaultForecastWorkspacePath());
     expect(getCloudLibraryWorkspacePath('severe')).toBe('/forecast/severe');
     expect(getCloudLibraryWorkspacePath('custom', 'local')).toBe('/forecast/custom');
-    expect(getCloudLibraryWorkspacePath('custom', 'production')).toBe(getDefaultForecastWorkspacePath());
-    expect(getCloudLibraryWorkspacePath('mesoscale', 'production')).toBe(getDefaultForecastWorkspacePath());
-    expect(getCloudLibraryWorkspacePath('winter', 'production')).toBe(getDefaultForecastWorkspacePath());
+    expect(getCloudLibraryWorkspacePath('custom', 'staging')).toBe(getDefaultForecastWorkspacePath());
+    expect(getCloudLibraryWorkspacePath('mesoscale', 'staging')).toBe(getDefaultForecastWorkspacePath());
+    expect(getCloudLibraryWorkspacePath('winter', 'production')).toBe('/forecast/winter');
   });
 
   it('resolves arrow, home, and end keys across tabs', () => {
@@ -143,12 +136,12 @@ describe('cloud library workspace boundaries', () => {
   });
 
   it('accepts only tabs present in the current exposed tab set', () => {
-    const productionTabs = getCloudLibraryTabs([makeCycle('legacy')], 'production');
+    const gatedTabs = getCloudLibraryTabs([makeCycle('legacy')], 'staging');
     const localTabs = getCloudLibraryTabs([makeCycle('legacy')], 'local');
 
-    expect(getCloudLibraryTabFromSearchParams(new URLSearchParams('workspace=custom'), productionTabs)).toBe('all');
+    expect(getCloudLibraryTabFromSearchParams(new URLSearchParams('workspace=custom'), gatedTabs)).toBe('all');
     expect(getCloudLibraryTabFromSearchParams(new URLSearchParams('workspace=custom'), localTabs)).toBe('custom');
-    expect(getCloudLibraryTabFromSearchParams(new URLSearchParams('workspace=mesoscale'), productionTabs)).toBe('all');
-    expect(getCloudLibraryTabFromSearchParams(new URLSearchParams('workspace=unknown'), productionTabs)).toBe('all');
+    expect(getCloudLibraryTabFromSearchParams(new URLSearchParams('workspace=mesoscale'), gatedTabs)).toBe('all');
+    expect(getCloudLibraryTabFromSearchParams(new URLSearchParams('workspace=unknown'), gatedTabs)).toBe('all');
   });
 });
