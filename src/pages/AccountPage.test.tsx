@@ -225,7 +225,7 @@ describe("AccountPage", () => {
       </BrowserRouter>,
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/No saved GFC data was found/);
+    expect(screen.getByRole("status")).toHaveTextContent(/No saved GFC data was found/);
     expect(screen.getByRole("button", { name: /Sign Out/i })).toBeInTheDocument();
   });
 

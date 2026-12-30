@@ -520,3 +520,20 @@
   color: #5b21b6 !important;
 }
 .dark-mode .account-plan-badge-included { background: #2e1065 !important; color: #ddd6fe !important; border-color: #a78bfa !important; }
+
+.account-migration-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--button-bg);
+  border-radius: 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.account-migration-notice svg { flex-shrink: 0; }
+.account-migration-notice > svg { color: var(--button-bg); }
+.account-migration-notice p { flex: 1; margin: 0; }
+.account-migration-notice button { padding: 0.2rem; border: 0; background: transparent !important; color: var(--text-secondary) !important; cursor: pointer; }
