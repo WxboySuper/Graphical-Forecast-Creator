@@ -19,6 +19,7 @@ import {
   getBillingSupportCopy,
   getCancellationCopy,
   getCurrentPlanPrice,
+  getDisplayBillingStatus,
   getPlanLabel,
   getPricingButtonVariant,
 } from './accountPageUtils';
@@ -180,9 +181,7 @@ export const AccountBillingCard: React.FC = () => {
     ? null
     : getCancellationCopy(premiumActive, cancelAtPeriodEnd, currentPeriodEnd);
   const hideTrialStatus = !premiumTrialEnabled && trialEnd && ['trialing', 'paused'].includes(billingStatus);
-  const displayBillingStatus = cancellationCopy ? 'canceling' : hideTrialStatus
-    ? (premiumActive ? 'active' : 'inactive') : billingStatus === 'pending_verification'
-      ? (premiumActive ? 'active' : 'inactive') : billingStatus;
+  const displayBillingStatus = getDisplayBillingStatus(billingStatus, premiumActive, Boolean(cancellationCopy), Boolean(hideTrialStatus));
 
   /** Opens the Stripe billing portal and surfaces failures in the card. */
   const handleOpenPortal = async (trialCard?: boolean) => {

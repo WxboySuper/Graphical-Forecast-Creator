@@ -105,3 +105,15 @@ export const formatLastActiveDate = (value: string | null): string => {
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 };
+
+/** Returns the billing status to show. Internal states read as plain active or inactive. */
+export const getDisplayBillingStatus = (
+  billingStatus: string,
+  premiumActive: boolean,
+  canceling: boolean,
+  hideTrialStatus: boolean,
+): string => {
+  if (canceling) return "canceling";
+  if (!hideTrialStatus && billingStatus !== "pending_verification") return billingStatus;
+  return premiumActive ? "active" : "inactive";
+};
