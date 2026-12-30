@@ -1,0 +1,31 @@
+THIRD_PARTY_NOTICES.md
+  s_0b09c11536a576::t_ebef19288f2f01 16-17
+package.json
+  s_66c1d820d69db8::t_c7b321731033d9 127-128
+pnpm-lock.yaml
+  s_66c1d820d69db8::t_b1fc835fa3846f 145-146,148-149,1620-1621,1623-1624,9727,9729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86ca7c3c0b090ea6a1d6918bfa947d58162f1a58",
+  "prompts": {},
+  "sessions": {
+    "s_0b09c11536a576": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2209952d-3a72-4c8f-baa6-05fdac88ab30",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_66c1d820d69db8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c83d-fbe1-71c1-a4fd-0e13303f4bfa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
