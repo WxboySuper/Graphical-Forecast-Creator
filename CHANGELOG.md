@@ -7,6 +7,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
+#### Fixed
+
+- **Account page:** Carries the 3.0 billing card and empty-account notice fixes into the next major line.
+
 #### Added
 
 <!-- Continue next-major work here after this stable line is cut. -->
