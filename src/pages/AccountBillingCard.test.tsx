@@ -221,3 +221,23 @@ describe('AccountBillingCard for a migrated account', () => {
     expect(screen.getByText('active')).toBeInTheDocument();
   });
 });
+
+describe('AccountBillingCard trial offer collapsing', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('folds the offer, remembers it on the next visit, and opens again', () => {
+    mockUseEntitlement.mockReturnValue({ ...baseEntitlement, premiumTrialEnabled: true, openCheckout: jest.fn() });
+    const heading = () => screen.getByRole('button', { name: 'Try Premium free for one month' });
+    const { unmount } = render(<AccountBillingCard />);
+
+    fireEvent.click(heading());
+    expect(screen.queryByRole('button', { name: 'Start without a card' })).not.toBeInTheDocument();
+
+    unmount();
+    render(<AccountBillingCard />);
+    expect(heading()).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(heading());
+    expect(screen.getByRole('button', { name: 'Start without a card' })).toBeInTheDocument();
+  });
+});

@@ -3,7 +3,7 @@
  * request state, and delegates billing operations to the account controller.
  */
 import React, { useState } from 'react';
-import { Crown, Gift, LoaderCircle } from 'lucide-react';
+import { Crown, ChevronDown, Gift, LoaderCircle } from 'lucide-react';
 import { MARKETING_PRICING_URL } from '../config/marketingLinks';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -50,6 +50,28 @@ const BillingSummaryGrid: React.FC<{ billingStatus: string; currentPlanPrice: st
 );
 
 type CheckoutPlan = 'monthly' | 'annual';
+
+const TRIAL_COLLAPSED_KEY = 'gfc.trialOfferCollapsed';
+
+/** Remembers on this device whether the trial offer is folded away. Blocked storage only loses the memory. */
+const useTrialCollapse = (): [boolean, () => void] => {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(TRIAL_COLLAPSED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setCollapsed(!collapsed);
+    try {
+      window.localStorage.setItem(TRIAL_COLLAPSED_KEY, String(!collapsed));
+    } catch {
+      /* The choice lasts for this visit. */
+    }
+  };
+  return [collapsed, toggle];
+};
 
 /** Upgrade buttons that start Stripe checkout for a free account. */
 const UpgradeButtons: React.FC<{
@@ -145,6 +167,7 @@ export const AccountBillingCard: React.FC = () => {
   const [portalMessage, setPortalMessage] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [submittingPlan, setSubmittingPlan] = useState<CheckoutPlan | null>(null);
+  const [trialCollapsed, toggleTrial] = useTrialCollapse();
   // Until entitlement resolves, the default free state must not read as a plan claim or offer checkout.
   if (entitlementStatus === 'loading') {
     return <BillingCardLoading />;
@@ -227,11 +250,14 @@ export const AccountBillingCard: React.FC = () => {
         ) : null}
         {premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
           <section className="account-trial-offer">
-            <div className="account-trial-heading">
-              <Gift className="h-5 w-5" aria-hidden="true" />
-              <h3>Try Premium free for one month</h3>
-            </div>
-            {billingStatus === 'active' ? (
+            <h3>
+              <button type="button" className="account-trial-toggle" aria-expanded={!trialCollapsed} onClick={toggleTrial}>
+                <Gift className="h-5 w-5" aria-hidden="true" />
+                <span>Try Premium free for one month</span>
+                <ChevronDown className="account-trial-chevron h-4 w-4" aria-hidden="true" />
+              </button>
+            </h3>
+            {trialCollapsed ? null : billingStatus === 'active' ? (
               <>
                 <p>No new card is needed. Start 30 free days on your current subscription. Your plan resumes at its regular price after the trial if a card is on file.</p>
                 <div className="account-button-row">
