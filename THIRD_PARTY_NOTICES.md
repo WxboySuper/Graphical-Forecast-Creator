@@ -13,8 +13,8 @@ to each.
 - **@clerk/react** ^6.22.4 (root (pnpm)) — MIT — allowed
 - **@eslint/js** ^9.39.5 (root (pnpm)) — MIT — allowed
 - **@firebase/rules-unit-testing** ^6.0.0 (root (pnpm)) — Apache-2.0 — allowed
-- **@fontsource-variable/bricolage-grotesque** ^5.3.2 (root (pnpm)) — OFL-1.1 — review-required
-- **@fontsource/ibm-plex-mono** ^5.3.2 (root (pnpm)) — OFL-1.1 — review-required
+- **@fontsource-variable/bricolage-grotesque** ^6.0.3 (root (pnpm)) — OFL-1.1 — review-required
+- **@fontsource/ibm-plex-mono** ^6.0.2 (root (pnpm)) — OFL-1.1 — review-required
 - **@playwright/test** ^1.66.1 (root (pnpm)) — Apache-2.0 — allowed
 - **@radix-ui/react-dialog** ^1.3.6 (root (pnpm)) — MIT — allowed
 - **@radix-ui/react-dropdown-menu** ^2.3.1 (root (pnpm)) — MIT — allowed
