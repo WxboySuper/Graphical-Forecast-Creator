@@ -1,0 +1,19 @@
+src/features/shareLinks/ShareDialog.tsx
+  s_ee0622c1989f96::t_d456022b850712 3,192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3afa74fc717053ce02566b9c5a1f291fe3e20ff",
+  "prompts": {},
+  "sessions": {
+    "s_ee0622c1989f96": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c854-f0e9-72e1-8a32-94f4898b595c",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
