@@ -69,7 +69,7 @@ jobs:
           # Manual-only switch: the BETA_RELEASE_MODE repository variable. Unset or "auto" keeps the schedule. Any other
           # value, including "manual", stops automatic cuts; a typo must not cut a beta. Automatic means the schedule, or a
           # dispatch with only_if_changed ticked, which is how the gfc-mesoscale-scheduler Worker starts it.
-          if { [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$ONLY_IF_CHANGED" = "true" ]; } && [ -n "$BETA_RELEASE_MODE" ] && [ "$BETA_RELEASE_MODE" != "auto" ]; then
+          if { [ "$GITHUB_EVENT_NAME" = "schedule" ] || { [ "$ONLY_IF_CHANGED" = "true" ] && [ -z "$EXPLICIT_VERSION" ] && [ "$DRY_RUN" != "true" ]; }; } && [ -n "$BETA_RELEASE_MODE" ] && [ "$BETA_RELEASE_MODE" != "auto" ]; then
             echo "proceed=false" >> "$GITHUB_OUTPUT"
             echo "BETA_RELEASE_MODE is '${BETA_RELEASE_MODE}', so automatic beta releases are off. To cut one, run this workflow by hand with only_if_changed unticked." >> "$GITHUB_STEP_SUMMARY"
             exit 0
