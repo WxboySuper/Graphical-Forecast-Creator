@@ -515,8 +515,8 @@
 
 /* Granted Premium must not read as a paid plan. */
 .account-plan-badge-included {
-  border: 1px dashed #8b5cf6 !important;
-  background: color-mix(in srgb, #8b5cf6 12%, transparent) !important;
-  color: #7c3aed !important;
+  border: 1px dashed #7c3aed !important;
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
 }
-.dark-mode .account-plan-badge-included { color: #c4b5fd !important; }
+.dark-mode .account-plan-badge-included { background: #2e1065 !important; color: #ddd6fe !important; border-color: #a78bfa !important; }
