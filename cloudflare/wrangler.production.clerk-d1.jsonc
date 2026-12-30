@@ -74,6 +74,7 @@
     { "name": "SHARE_LINK_REPORT_RATE_LIMIT", "namespace_id": "2213", "simple": { "limit": 5, "period": 60 } }
   ],
   "vars": {
+    "GFC_FLAG_TARGET": "production",
     "PREMIUM_TRIAL_ENABLED": "true",
     "PUBLIC_ORIGIN": "https://app.gfcweather.com",
     // Auto-TSTM ships with v3. Guidance is read from TSTM_BUCKET, which tstm-ingest.yml fills once the

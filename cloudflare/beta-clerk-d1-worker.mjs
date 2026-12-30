@@ -2198,7 +2198,6 @@ export default {
       await reportScheduledFailure(ctx, env, 'scheduled-unknown-cron', '[beta-worker] unknown scheduled cron', new Error(`unknown scheduled cron: ${cron}`));
       return;
     }
-    await runShareLinkPurge(env, ctx);
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {
       await reportScheduledFailure(ctx, env, 'scheduled-stripe-cleanup-failed', '[beta-worker] Stripe cleanup queue failed', error);
@@ -2220,6 +2219,7 @@ export default {
     } catch (error) {
       await reportScheduledFailure(ctx, env, 'scheduled-retention-cleanup-failed', '[beta-worker] retention cleanup failed', error);
     }
+    await runShareLinkPurge(env, ctx);
   },
 };
 
