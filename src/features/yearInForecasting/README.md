@@ -1,8 +1,8 @@
 # Year in Forecasting: SHIFT 2026
 
-Personal recap for issue #1858 at `/year-in-forecasting`. The existing
-`yearInForecasting` feature flag still controls exposure. This work does not change
-`server/flags.json`, backend endpoints, storage schemas or release settings.
+Personal recap for issue #1858 at `/year-in-forecasting`. The `yearInForecasting`
+flag (`server/flags.json`, default false) controls exposure: on for the local and
+beta and production targets. Merge this switch only on release day, so both launch together.
 
 ## Review locally
 
