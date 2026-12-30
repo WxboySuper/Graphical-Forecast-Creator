@@ -1,0 +1,19 @@
+cloudflare/share-link-reports.mjs
+  s_ee0622c1989f96::t_0c4598bebb93ed 40-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c86aa412a98f0c3ed8d1207592072237cab01e15",
+  "prompts": {},
+  "sessions": {
+    "s_ee0622c1989f96": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c854-f0e9-72e1-8a32-94f4898b595c",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
