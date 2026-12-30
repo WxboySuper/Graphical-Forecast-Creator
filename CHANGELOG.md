@@ -212,6 +212,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Dependencies
 
+- **App libraries:** Updated Clerk backend to 3.41.0 and Clerk React to 6.22.4 for sign-in, Redux Toolkit to 2.17.0 and React Redux to 9.3.3 for app state, Sentry React to 11.29.0 for error reporting, Immer to 11.2.26, Lucide icons to 1.96.0, and map styling to 13.12.0, with no forecast workflow changes.
+- **Build and marketing tooling:** Updated MapLibre GL to 6.23.1 for the marketing homepage maps and Marked to 18.4.4 for marketing markdown, along with Vite, Babel, Sentry build plugins, and lint tooling, with no change to forecast editing or display.
 - **Server error reporting:** Updated the server's @sentry/node SDK from 11.28.0 to 11.29.0 to keep hosted error monitoring current with no forecast workflow changes.
 - **Server libraries:** Updated Sentry Node to 11.28.0, Firebase Admin to 14.7.0, and Stripe to 23.4.0 to keep hosted error monitoring, account data access, and premium checkout reliable with no forecast workflow changes.
 - **App libraries:** Updated Clerk (3.40.0 backend, 6.22.3 React) for sign-in, Radix UI dialogs, menus, popovers, tabs, and tooltips, Sentry React 11.28.0 for error reporting, Firebase 13.5.1 for account data, Immer 11.2.15, Lucide 1.94.0 icons, React Router 8.5.5 for navigation, and related build and font tooling with no forecast workflow changes.
