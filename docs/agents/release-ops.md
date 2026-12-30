@@ -77,6 +77,8 @@ Beta release notes list only the pull requests merged since the previous beta ta
 
 Manual beta runs are a click in Actions, or `gh workflow run release-beta.yml --ref main -f dry_run=false`. Concurrency group `beta-release`. Beta cuts only bump `package.json`; `CHANGELOG.md` is not rewritten.
 
+To stop the scheduled cuts, set the `BETA_RELEASE_MODE` repository variable to `manual` (`gh variable set BETA_RELEASE_MODE --body manual`). Hand-started runs still work. Set it back to `auto`, or delete it, to resume the schedule. Any other value also stops the schedule.
+
 ### Beta sequence
 
 lint+test -> resolve version, validate next-major lane has real content -> pre-build -> commit only `package.json`, push `main`, tag `vX.Y.Z-beta.N`, **draft** prerelease -> call `deploy-workers.yml` (build with hidden Sentry maps, `node scripts/publish-sentry-sourcemaps.mjs`, `node scripts/verify-sentry-sourcemaps.mjs`, D1 backup and snapshot verification, D1 migrations, Sentry Worker secret, deploy Worker) -> smoke `/`, `/version.json`, `/api/health`, unauthenticated `/api/me/bootstrap` returns 401 -> publish.

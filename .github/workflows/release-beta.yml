@@ -63,8 +63,16 @@ jobs:
           ONLY_IF_CHANGED: ${{ inputs.only_if_changed }}
           EXPLICIT_VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
+          BETA_RELEASE_MODE: ${{ vars.BETA_RELEASE_MODE }}
         run: |
           set -euo pipefail
+          # Manual-only switch: the BETA_RELEASE_MODE repository variable. Unset or "auto" keeps the schedule. Any other
+          # value, including "manual", stops scheduled cuts; a typo must not cut a beta. Hand-started runs ignore it.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ -n "$BETA_RELEASE_MODE" ] && [ "$BETA_RELEASE_MODE" != "auto" ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "BETA_RELEASE_MODE is '${BETA_RELEASE_MODE}', so scheduled beta releases are off. Run this workflow by hand to cut one." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # A manual run always proceeds when the caller asked for something specific: an explicit version, a dry run,
           # or the box unticked. Only a plain manual click and the scheduled cuts are skipped when nothing changed.
           if [ "$GITHUB_EVENT_NAME" != "schedule" ] && { [ "$ONLY_IF_CHANGED" != "true" ] || [ -n "$EXPLICIT_VERSION" ] || [ "$DRY_RUN" = "true" ]; }; then
