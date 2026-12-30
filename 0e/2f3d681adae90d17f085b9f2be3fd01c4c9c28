@@ -1,0 +1,23 @@
+.github/workflows/redeploy-production.yml
+  s_0b09c11536a576::t_192333dca7a13a 1-64
+CHANGELOG.md
+  s_0b09c11536a576::t_e7e35cbcdcf0f8 44
+docs/agents/release-ops.md
+  s_0b09c11536a576::t_414ad87702a004 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e2f3d681adae90d17f085b9f2be3fd01c4c9c28",
+  "prompts": {},
+  "sessions": {
+    "s_0b09c11536a576": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2209952d-3a72-4c8f-baa6-05fdac88ab30",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
