@@ -1,0 +1,21 @@
+cloudflare/migrations/0014_share_link_disabled_quota.sql
+  s_d106da01eca365::t_1f900326e126ef 1-9
+cloudflare/share-links.mjs
+  s_d106da01eca365::t_65a4eb4cf81b48 101-102,117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90e0426344bd574e3c24dda7cd881c6c396dd169",
+  "prompts": {},
+  "sessions": {
+    "s_d106da01eca365": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c85f-fe75-73f2-8fcb-e7672eba760e",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
