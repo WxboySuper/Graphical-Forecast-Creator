@@ -1,0 +1,21 @@
+.github/workflows/release-beta.yml
+  s_ca61c332ca4843::t_f61c6433964dbc 70-72,74
+docs/agents/release-ops.md
+  s_ca61c332ca4843::t_138168b504ec04 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1808e4f9a6a16757e35335343d994d29023930cb",
+  "prompts": {},
+  "sessions": {
+    "s_ca61c332ca4843": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc712a5f-e881-484f-b704-b891a3773b12",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
