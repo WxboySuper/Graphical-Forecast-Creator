@@ -20,13 +20,14 @@ import {
   getCancellationCopy,
   getCurrentPlanPrice,
   getDisplayBillingStatus,
+  isIncludedPremium,
   getPlanLabel,
   getPricingButtonVariant,
 } from './accountPageUtils';
 import { AccountSummaryTile } from './AccountSummaryTile';
 
 /** Billing header showing the current plan label. */
-const BillingCardHeader: React.FC<{ premiumActive: boolean; planLabel: string }> = ({ premiumActive, planLabel }) => (
+const BillingCardHeader: React.FC<{ premiumActive: boolean; planLabel: string; included?: boolean }> = ({ premiumActive, planLabel, included }) => (
   <CardHeader className="account-section-header">
     <div className="account-section-topline">
       <div className="account-section-copy">
@@ -35,7 +36,11 @@ const BillingCardHeader: React.FC<{ premiumActive: boolean; planLabel: string }>
           Premium funds hosted sync and storage. Core forecasting workflows remain free.
         </CardDescription>
       </div>
-      <Badge variant={premiumActive ? 'success' : 'outline'} className="account-plan-badge">
+      <Badge
+        variant={premiumActive && !included ? 'success' : 'outline'}
+        className={included ? 'account-plan-badge account-plan-badge-included' : 'account-plan-badge'}
+      >
+        {included ? <Gift className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> : null}
         {planLabel}
       </Badge>
     </div>
@@ -173,8 +178,10 @@ export const AccountBillingCard: React.FC = () => {
   if (entitlementStatus === 'loading') {
     return <BillingCardLoading />;
   }
-  const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
-  const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
+  const included = isIncludedPremium(premiumActive, effectiveSource, billingStatus);
+  const shownInterval = included ? null : planInterval;
+  const currentPlanPrice = getCurrentPlanPrice(premiumActive, shownInterval, monthlyDisplayPrice, annualDisplayPrice);
+  const planLabel = included ? 'Included Premium' : getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
   // Beta access does not end with a Stripe subscription, so no end date applies to it.
   const cancellationCopy = effectiveSource === 'beta_override'
@@ -233,7 +240,7 @@ export const AccountBillingCard: React.FC = () => {
 
   return (
     <Card className="account-surface-card">
-      <BillingCardHeader premiumActive={premiumActive} planLabel={planLabel} />
+      <BillingCardHeader premiumActive={premiumActive} planLabel={planLabel} included={included} />
       <CardContent className="account-section-content">
         <BillingSummaryGrid billingStatus={displayBillingStatus} currentPlanPrice={
           premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? 'Free during trial' : currentPlanPrice

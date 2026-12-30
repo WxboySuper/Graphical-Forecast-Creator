@@ -241,3 +241,29 @@ describe('AccountBillingCard trial offer collapsing', () => {
     expect(screen.getByRole('button', { name: 'Start without a card' })).toBeInTheDocument();
   });
 });
+
+describe('AccountBillingCard included versus paid Premium', () => {
+  const premium = { ...baseEntitlement, premiumActive: true, planInterval: 'monthly', openCheckout: jest.fn() };
+
+  it('marks granted Premium as included, with no price', () => {
+    mockUseEntitlement.mockReturnValue({ ...premium, effectiveSource: 'beta_override', billingStatus: 'pending_verification' });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('Included Premium')).toBeInTheDocument();
+    expect(screen.getByText('Included')).toBeInTheDocument();
+    expect(screen.queryByText('Premium Monthly')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['stripe', 'active'],
+    ['beta_override', 'past_due'],
+  ])('keeps the plan and price for a subscription (%s, %s)', (effectiveSource, billingStatus) => {
+    mockUseEntitlement.mockReturnValue({ ...premium, effectiveSource, billingStatus });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('Premium Monthly')).toBeInTheDocument();
+    expect(screen.getByText('$3/month')).toBeInTheDocument();
+  });
+});

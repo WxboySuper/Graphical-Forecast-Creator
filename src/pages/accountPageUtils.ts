@@ -117,3 +117,13 @@ export const getDisplayBillingStatus = (
   if (!hideTrialStatus && billingStatus !== "pending_verification") return billingStatus;
   return premiumActive ? "active" : "inactive";
 };
+
+/** Subscription states where money is, or may still be, owed on a plan. */
+const PAYABLE_STATUSES = ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"];
+
+/** True when Premium was granted to the account and no subscription is being paid for it. */
+export const isIncludedPremium = (
+  premiumActive: boolean,
+  effectiveSource: ReturnType<typeof useEntitlement>["effectiveSource"],
+  billingStatus: string,
+): boolean => premiumActive && effectiveSource === "beta_override" && !PAYABLE_STATUSES.includes(billingStatus);
