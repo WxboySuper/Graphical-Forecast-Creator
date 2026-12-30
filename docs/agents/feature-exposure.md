@@ -46,6 +46,16 @@ Premium rule: if operating the feature costs money (for example cloud storage) i
 
 Premium upgrade survey preview: a signed-in user can preview the one-time Premium upgrade survey by setting localStorage `gfc.premiumSurvey.preview` to `1`, or by visiting any app URL with `?premiumSurveyPreview=1`, which stores the key and strips the parameter. Preview mode waives the paid Premium check and the already-answered check, but still requires a signed-in user, the `feedback` flag, and no blocking modal, telemetry consent prompt, or post-upgrade grace. Answers submitted in preview from an account without paid Premium carry a `[Premium survey preview]` suffix so they can be excluded from survey results. Remove the key and reload to turn preview off. No account identifier is hardcoded for preview access.
 
+## Share links
+
+`shareLinks` ([#2038](https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/2038)) is a `dev` flag, on for `local` and `beta`. It is not part of v3.0: keep `staging` and `production` off. The API exists only on the Clerk+D1 Worker, which picks its registry target from the `GFC_FLAG_TARGET` var (unset or unknown reads as `production`). While off, `/api/share-links` and `/api/shares/{id}` answer 404; account deletion still removes stored links.
+
+- Severe shares include selected forecast days. Mesoscale requires `mesoscaleWorkspace` on creation and read. Share from Discussion to publish all areas and the discussion with default hazard colors. Model context, editor IDs, timestamps and custom styles stay private. The owner list uses the creation date and an empty day list. Custom layers belong to individual forecast days and are not supported yet.
+- Owner routes (signed in, no premium): `POST` and `GET /api/share-links`, `DELETE /api/share-links/{id}`. Public read: `GET /api/shares/{id}`, `noindex`, the same 404 for expired, revoked and unknown links.
+- Limits: 7 days, 3 active per account (409 `cap_reached`), 750,000 bytes per stored snapshot, 10 creations/min per user, 120 reads/min per client. `cloudflare/share-snapshot.mjs` is the snapshot schema.
+- Storage: D1 table `share_links` (migration `0009`). Expired rows are deleted on the owner's next creation and by the Worker's scheduled purge.
+- Viewer: `/share/{id}` (`src/features/shareLinks/`), registered only when the flag is on. It reads the public route without a session, never writes to the forecast store, and is `noindex` (page meta and `public/_headers`). The app's first-visit agreement gate applies to it. `share_link_opened` and `share_link_unavailable` are consent-gated, so they undercount viewers.
+
 ## Auto-TSTM (only current server-backed capability)
 
 - Flag `autoTstm`, env `TSTM_GENERATION_ENABLED`, ingestion `TSTM_INGESTION_ENABLED`.

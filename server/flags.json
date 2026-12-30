@@ -25,6 +25,7 @@
     "kmzExport": { "kind": "dev", "owner": "WxboySuper", "issue": 621, "removeBy": "4.x", "default": false, "values": { "local": true, "beta": true, "staging": true, "production": true } },
     "populationEstimate": { "kind": "dev", "owner": "WxboySuper", "issue": 622, "removeBy": "4.x", "default": false, "values": { "local": true, "beta": true, "production": true } },
     "feedback": { "kind": "dev", "owner": "WxboySuper", "removeBy": "4.x", "default": false, "values": { "beta": true, "production": true } },
-    "yearInForecasting": { "kind": "dev", "owner": "WxboySuper", "issue": 1858, "removeBy": "4.x", "default": false, "values": { "local": true, "beta": true, "production": true } }
+    "yearInForecasting": { "kind": "dev", "owner": "WxboySuper", "issue": 1858, "removeBy": "4.x", "default": false, "values": { "local": true, "beta": true, "production": true } },
+    "shareLinks": { "kind": "dev", "owner": "WxboySuper", "issue": 2038, "removeBy": "4.x", "default": false, "values": { "local": true, "beta": true } }
   }
 }

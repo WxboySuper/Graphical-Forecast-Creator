@@ -16,6 +16,7 @@ const LITERAL_ROUTES = new Set([
   '/api/cloud-cycles', '/api/workflow-awareness', '/api/custom-products',
   '/api/forecasts', '/api/discussions', '/api/verifications',
   '/api/user/settings', '/api/user/entitlement', '/api/user/metrics', '/api/admin/metrics', '/api/metrics/event',
+  '/api/share-links', '/api/admin/share-links/disable',
 ]);
 
 const RECORD_ID_PATH = /^\/api\/(forecasts|discussions|verifications)\/[^/]+$/;
@@ -24,6 +25,9 @@ const ID_ROUTE_PATTERNS = [
   [/^\/api\/cloud-cycles\/[^/]+$/, '/api/cloud-cycles/:id'],
   [/^\/api\/workflow-awareness\/[^/]+$/, '/api/workflow-awareness/:id'],
   [/^\/api\/custom-products\/[^/]+$/, '/api/custom-products/:id'],
+  [/^\/api\/share-links\/[^/]+$/, '/api/share-links/:id'],
+  [/^\/api\/shares\/[^/]+$/, '/api/shares/:id'],
+  [/^\/api\/shares\/[^/]+\/report$/, '/api/shares/:id/report'],
 ];
 
 // The three uptime monitors on the beta Worker (docs/agents/release-ops.md slots 4, 5 and 7).

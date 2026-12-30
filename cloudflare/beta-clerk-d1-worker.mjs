@@ -11,6 +11,7 @@ import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
 import { captureBetaWorkerError, captureBetaWorkerRequest, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { purgeExpiredShareLinks, handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
 import { betaApiRouteTags } from './beta-worker-route-tags.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
@@ -161,6 +162,7 @@ async function handleAuthenticatedApi(context) {
     handleCustomProductRoutes,
     handleUserRecordRoutes,
     handleDesktopSignInRoutes,
+    handleShareLinkRoutes,
   ];
   for (const handler of handlers) {
     const response = await handler(context);
@@ -1792,6 +1794,9 @@ async function handlePreAuthApi(request, env, path, ctx) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   const publicResponse = await handlePublicApi(request, env, path, ctx);
   if (publicResponse) return publicResponse;
+  // Before the write freeze and sign-in: a shared link stays readable, and an off feature answers 404.
+  const shareResponse = await handlePublicShareLinkRequest(request, env, path);
+  if (shareResponse) return shareResponse;
   if (isWriteFreezeEnabled(env)) return writeFreezeResponse();
   return null;
 }
@@ -1915,7 +1920,6 @@ async function deleteBetaUserData(userId, env) {
     env.DB.prepare('DELETE FROM workflow_awareness WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM custom_products WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_records WHERE user_id = ?').bind(userId),
-    // Share links are not on main, but migrations 0009 and 0010 stay applied: deletion still clears those tables.
     env.DB.prepare('DELETE FROM share_links WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM share_link_reports WHERE reporter_user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_settings WHERE user_id = ?').bind(userId),
@@ -2215,7 +2219,16 @@ export default {
     } catch (error) {
       await reportScheduledFailure(ctx, env, 'scheduled-retention-cleanup-failed', '[beta-worker] retention cleanup failed', error);
     }
+    await runShareLinkPurge(env, ctx);
   },
 };
 
 export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, reportPaidEntitlementLoss, clearAuthCache: () => clearAuthProfileCache() };
+
+async function runShareLinkPurge(env, ctx) {
+  try {
+    await purgeExpiredShareLinks(env.DB);
+  } catch (error) {
+    await reportScheduledFailure(ctx, env, 'scheduled-share-link-purge-failed', '[beta-worker] share link purge failed', error);
+  }
+}

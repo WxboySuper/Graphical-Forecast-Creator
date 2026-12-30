@@ -26,14 +26,19 @@ jest.mock('../features/yearInForecasting/YearInForecastingPage', () => ({
   default: () => <div>Year in forecasting page</div>,
 }));
 
+jest.mock('../features/shareLinks/SharedForecastPage', () => ({
+  __esModule: true,
+  default: () => <div>Shared forecast page</div>,
+}));
+
 describe('buildFeatureGatedRoutes', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  test('registers the release-approved custom products route while the recap, while other gated routes remain disabled', () => {
+  test('registers the release-approved custom products route with the exposed beta routes', () => {
     runWithBuildTarget('beta', () => {
-      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products', '/year-in-forecasting']);
+      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products', '/year-in-forecasting', '/share/:shareId']);
     });
   });
 
@@ -52,7 +57,7 @@ describe('buildFeatureGatedRoutes', () => {
   test('registers exposed gated routes and lazy-loads their modules', async () => {
     withFlag('tropicalWorkspace', true, 'local');
 
-    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting']);
+    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting', '/share/:shareId']);
 
     render(
       <MemoryRouter initialEntries={['/tropical']}>
@@ -63,20 +68,20 @@ describe('buildFeatureGatedRoutes', () => {
     expect(await screen.findByText('Tropical workspace page')).toBeInTheDocument();
   });
 
-  test('registers the year in forecasting route on local, beta and production only', async () => {
-    expect(getExposedGatedRoutePaths('local')).toContain('/year-in-forecasting');
-    expect(getExposedGatedRoutePaths('production')).toContain('/year-in-forecasting');
-    expect(getExposedGatedRoutePaths('beta')).toContain('/year-in-forecasting');
-    for (const target of ['staging'] as const) {
-      expect(getExposedGatedRoutePaths(target)).not.toContain('/year-in-forecasting');
+  test.each([
+    ['/year-in-forecasting', '/year-in-forecasting', 'Year in forecasting page', ['local', 'beta', 'production']],
+    ['/share/:shareId', '/share/abc', 'Shared forecast page', ['local', 'beta']],
+  ])('registers %s only on its exposed targets', async (path, visit, pageText, exposed) => {
+    for (const target of ['local', 'beta', 'staging', 'production'] as const) {
+      expect(getExposedGatedRoutePaths(target).includes(path)).toBe(exposed.includes(target));
     }
 
     render(
-      <MemoryRouter initialEntries={['/year-in-forecasting']}>
+      <MemoryRouter initialEntries={[visit]}>
         <Routes>{buildFeatureGatedRoutes('local')}</Routes>
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('Year in forecasting page')).toBeInTheDocument();
+    expect(await screen.findByText(pageText)).toBeInTheDocument();
   });
 });

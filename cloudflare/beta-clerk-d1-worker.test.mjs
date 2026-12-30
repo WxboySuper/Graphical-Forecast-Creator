@@ -3703,23 +3703,31 @@ test('unknown scheduled cron is reported to Sentry and skips Stripe and retentio
   assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
 });
 
+function cleanupRecorder() {
+  return {
+    retentionRuns: 0,
+    purgeRuns: 0,
+    prepare(sql) {
+      return { run: async () => {
+        if (sql.startsWith('DELETE FROM share_links')) this.purgeRuns += 1;
+        if (/^DELETE FROM (product_metric_events|stripe_events) /.test(sql)) this.retentionRuns += 1;
+      } };
+    },
+  };
+}
+
 test('scheduled handler without a cron still runs Stripe retention cleanup', async () => {
-  let retentionRuns = 0;
-  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const db = cleanupRecorder();
   const env = { ...createEnv(db) };
   delete env.STRIPE_SECRET_KEY;
   await worker.scheduled({}, env);
-  assert.equal(retentionRuns, 2);
+  assert.equal(db.retentionRuns, 2);
+  assert.equal(db.purgeRuns, 1);
 });
 
 test('daily cleanup cron still runs retention and not TSTM sync', async () => {
-  let retentionRuns = 0;
+  const db = cleanupRecorder();
   let bucketReads = 0;
-  const db = {
-    prepare: () => ({
-      run: async () => { retentionRuns += 1; },
-    }),
-  };
   const env = {
     ...createEnv(db),
     TSTM_GENERATION_ENABLED: 'true',
@@ -3731,7 +3739,8 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   assert.ok(config.triggers.crons.includes(STRIPE_CLEANUP_CRON));
   assert.ok(config.triggers.crons.includes(TSTM_STATUS_SYNC_CRON));
   await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
-  assert.equal(retentionRuns, 2);
+  assert.equal(db.retentionRuns, 2);
+  assert.equal(db.purgeRuns, 1);
   assert.equal(bucketReads, 0);
 });
 
@@ -3739,6 +3748,9 @@ test('daily cleanup reports a missing reminder delivery migration and still runs
   const steps = [];
   const db = {
     prepare(query) {
+      if (query.startsWith('DELETE FROM share_links')) {
+        return { run: async () => { steps.push('share-link purge'); } };
+      }
       if (query.includes('INSERT INTO premium_trial_reminders')) {
         return { bind: () => ({ run: async () => { steps.push('queue'); } }) };
       }
@@ -3761,7 +3773,7 @@ test('daily cleanup reports a missing reminder delivery migration and still runs
   try {
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
-  assert.deepEqual(steps, ['queue', 'delivery', 'retention', 'retention']);
+  assert.deepEqual(steps, ['queue', 'delivery', 'retention', 'retention', 'share-link purge']);
   assertSentryReport(recorder.calls, 'scheduled-trial-reminder-delivery-failed');
 });
 
@@ -3803,7 +3815,9 @@ test('scheduled retention cleanup failures reach Sentry scrubbed without failing
   try {
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
-  assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
+  const eventCalls = (source) => recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).payload.tags.source === source);
+  assertSentryReport(eventCalls('scheduled-share-link-purge-failed'), 'scheduled-share-link-purge-failed', ['user_999', 'test@example.com']);
+  assertSentryReport(eventCalls('scheduled-retention-cleanup-failed'), 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });
 
 test('cloud cycle writes accept a Winter envelope only when metadata names the same workspace', async () => {

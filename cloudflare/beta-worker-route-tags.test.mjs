@@ -16,6 +16,15 @@ test('ID and record routes are tagged with the pattern, never the ID', () => {
   assert.equal(betaApiRouteTags('GET', '/api/verifications/v-1').route, 'GET /api/verifications/:id');
 });
 
+test('share routes are tagged with stable patterns, never link IDs', () => {
+  assert.equal(betaApiRouteTags('POST', '/api/share-links').route, 'POST /api/share-links');
+  assert.equal(betaApiRouteTags('GET', '/api/share-links').route, 'GET /api/share-links');
+  assert.equal(betaApiRouteTags('DELETE', '/api/share-links/secret-id').route, 'DELETE /api/share-links/:id');
+  assert.equal(betaApiRouteTags('POST', '/api/admin/share-links/disable').route, 'POST /api/admin/share-links/disable');
+  assert.equal(betaApiRouteTags('GET', '/api/shares/secret-id').route, 'GET /api/shares/:id');
+  assert.equal(betaApiRouteTags('POST', '/api/shares/secret-id/report').route, 'POST /api/shares/:id/report');
+});
+
 test('only GET uptime routes are flagged as health checks', () => {
   assert.deepStrictEqual(betaApiRouteTags('GET', '/api/health'), { route: 'GET /api/health', health_check: 'yes' });
   assert.deepStrictEqual(betaApiRouteTags('GET', '/api/app-health'), { route: 'GET /api/app-health', health_check: 'yes' });
@@ -32,10 +41,14 @@ test('unmatched paths share one fixed value and unknown methods collapse to OTHE
 });
 
 test('every literal /api route the beta Worker dispatches has a route label', async () => {
-  const source = await readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8');
+  const sources = await Promise.all([
+    'beta-clerk-d1-worker.mjs',
+    'share-links.mjs',
+    'share-link-reports.mjs',
+  ].map((file) => readFile(new URL(`./${file}`, import.meta.url), 'utf8')));
   // Matches bare paths and the "METHOD /api/..." keys of the route tables.
-  const literals = [...new Set([...source.matchAll(/'(?:(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) )?(\/api\/[^'\s]*)'/g)].map((match) => match[1]))];
-  assert.ok(literals.length >= 24, `the Worker source should expose its literal API routes, found ${literals.length}`);
+  const literals = [...new Set(sources.flatMap((source) => [...source.matchAll(/'(?:(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) )?(\/api\/[^'\s]*)'/g)].map((match) => match[1])))];
+  assert.ok(literals.length >= 25, `the Worker route sources should expose their literal API routes, found ${literals.length}`);
   for (const path of literals) {
     assert.notEqual(betaApiRouteTags('GET', path).route, 'unknown', `${path} needs a route pattern in beta-worker-route-tags.mjs`);
   }
