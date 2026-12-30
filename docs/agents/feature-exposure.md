@@ -41,7 +41,7 @@ Premium rule: if operating the feature costs money (for example cloud storage) i
 
 ## Workspace flags
 
-- `winterWorkspace` is a `dev` flag (`server/flags.json`): default `false`, enabled for `local` and `beta`, off and failing closed on `staging` and `production`. It gates `/forecast/winter` route registration, the Forecast menu link, the lazy `WinterPage` chunk, and server acceptance of Winter cloud saves (`server/cloud-cycle-payload.js` / the beta Worker). A direct visit while the flag is off renders the unavailable-workspace page instead of loading Winter code.
+- `winterWorkspace` is a `dev` flag (`server/flags.json`): default `false`, enabled for `local`, `beta`, and `production`, off and failing closed on `staging`. It gates `/forecast/winter` route registration, the Forecast menu link, the lazy `WinterPage` chunk, and server acceptance of Winter cloud saves (`server/cloud-cycle-payload.js` / the beta Worker). A direct visit while the flag is off renders the unavailable-workspace page instead of loading Winter code.
 - Inside the flag-gated Winter workspace, map-image export reuses the shared `exportMap` switch through `useExportMap`; JSON export is local-only. Neither export path adds validation limits on Winter windows, categories, or thresholds.
 
 Premium upgrade survey preview: a signed-in user can preview the one-time Premium upgrade survey by setting localStorage `gfc.premiumSurvey.preview` to `1`, or by visiting any app URL with `?premiumSurveyPreview=1`, which stores the key and strips the parameter. Preview mode waives the paid Premium check and the already-answered check, but still requires a signed-in user, the `feedback` flag, and no blocking modal, telemetry consent prompt, or post-upgrade grace. Answers submitted in preview from an account without paid Premium carry a `[Premium survey preview]` suffix so they can be excluded from survey results. Remove the key and reload to turn preview off. No account identifier is hardcoded for preview access.
@@ -56,7 +56,7 @@ Premium upgrade survey preview: a signed-in user can preview the one-time Premiu
 
 ## Premium trial
 
-`PREMIUM_TRIAL_ENABLED` is a server runtime switch. It defaults off for every target. Billing config advertises it to the signed-in account UI only when enabled. Existing Stripe trial lifecycle events continue to update entitlements if new trial signup is disabled.
+`PREMIUM_TRIAL_ENABLED` is a server runtime switch. The server defaults it off unless the deployment sets it. The v3 production Worker (`cloudflare/wrangler.production.clerk-d1.jsonc`) and the beta Worker set it to `true`; the previous production Worker leaves it off. The marketing build shows the trial on the pricing page by default. Build it with `PREMIUM_TRIAL_ENABLED=false` to hide the trial there. Billing config advertises it to the signed-in account UI only when enabled. Existing Stripe trial lifecycle events continue to update entitlements if new trial signup is disabled.
 
 The Worker reserves the account and normalized verified email in D1 while Stripe Checkout is open. The legacy server queries the same D1 database through the Cloudflare API. Before enabling legacy trial signup, give the server the matching account and database IDs in `PREMIUM_TRIAL_D1_ACCOUNT_ID` and `PREMIUM_TRIAL_D1_DATABASE_ID`, plus a scoped `PREMIUM_TRIAL_D1_TOKEN`. Clerk accounts linked to a legacy account use the same account key as Firebase. Trial records are consumed only after Stripe reports a trial and survive account deletion.
 

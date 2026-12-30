@@ -20,7 +20,7 @@ The planned Forecast routes are:
 | Severe | `/forecast/severe` | available now | core Forecast |
 | Mesoscale | `/forecast/mesoscale` | gated by `mesoscaleWorkspace` (local only); tracked in #919 | Workspace status |
 | Tropical | `/forecast/tropical` | future; tracked in #432 | Workspace status |
-| Winter | `/forecast/winter` | gated by `winterWorkspace` (on for local and beta; fails closed elsewhere); tracked in #913 | Workspace status |
+| Winter | `/forecast/winter` | gated by `winterWorkspace` (on for local, beta, and production; fails closed on staging); tracked in #913 | Workspace status |
 | Custom | `/forecast/custom` | gated; `customProducts` on for every target, availability follows implementation; `/custom-products` remains a separate library route | `customProducts` |
 
 `/forecast` is a compatibility entry point for the Severe workspace. The route
@@ -269,7 +269,7 @@ state by default.
 
 ## Exposure and side effects
 
-Workspace status keeps unexposed workspace pages unregistered. Mesoscale and Winter are gated by their workspace flags (`mesoscaleWorkspace` and `winterWorkspace`), and Winter is on only for local and beta and fails closed elsewhere. A future workspace must receive an explicit exposure key before route registration. The exposure registry continues to govern Custom, which keeps its current product exposure and entitlement behavior.
+Workspace status keeps unexposed workspace pages unregistered. Mesoscale and Winter are gated by their workspace flags (`mesoscaleWorkspace` and `winterWorkspace`), and Winter is on for local, beta, and production while failing closed on staging. A future workspace must receive an explicit exposure key before route registration. The exposure registry continues to govern Custom, which keeps its current product exposure and entitlement behavior.
 
 No future workspace page, provider client, map layer, or repository may be
 imported at module scope from the always-on application shell. Route loaders and

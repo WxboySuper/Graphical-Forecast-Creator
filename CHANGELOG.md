@@ -7,8 +7,14 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
+#### Fixed
+
+- **Year in Forecasting:** The public recap no longer says three forecasts are needed before your own recap opens.
+
 #### Added
 
+- **Desktop Beta:** A desktop app is available as a beta, on the beta channel only. It is not part of the stable v3 release.
+- **Winter workspace:** Winter forecasting is available in the production app.
 - **Premium free trial (off until v3 release):** Signed-in accounts will be able to try Premium free for one month, with no card required to start. It stays switched off until it is enabled for the v3 release.
 - **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
 - **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer. /downloads opens the download page too.
@@ -39,9 +45,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Winter drawing and layers:** Winter now has a layer editor for renaming, deleting, and setting probabilistic probability values, an inches/centimeters amount-unit setting that updates category ranges and legend exports, open-ended category lower bounds, and a probability percent field on areas drawn on probabilistic layers. Both layouts share the same controls.
 - **Winter time windows and timeline edits:** Edit or delete a time window or a timeline entry in both Winter layouts. Deleting a window with areas first says how many areas will go. Window and timeline edits now join Ctrl/Cmd+Z undo.
 - **Winter undo shortcuts:** Ctrl/Cmd+Z undoes and Ctrl+Y or Ctrl/Cmd+Shift+Z redoes Winter drawing edits, as in Severe. The shortcuts leave text fields and the discussion editor alone.
-- **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
-- **Year in Forecasting preview:** A new recap page shows a signed-in user's forecast year in a cream-and-ink SHIFT theme, with yearly totals, monthly activity, where focus moved, hazard mix, graded highlights, forecaster type, and share cards. Signed-out visitors see a sign-in prompt instead of the recap. The preview stays behind its local development flag while account history is wired in.
-- **Year in Forecasting history and phone voice:** The recap now reads your saved forecasts and grades for the current calendar year instead of sample data, shows a friendly empty state when you have no forecasts this year yet, and keeps the Playful/Discussion voice switch available on phones. When optional usage statistics are enabled, it counts recap opens, last-scene reaches, guesses and skips, voice switches, and story or post card downloads.
+- **Year in Forecasting:** Look back on your forecast year at `/year-in-forecasting`: yearly totals, monthly activity, where your focus moved, hazard mix, graded highlights, your forecaster type and share cards, built from the history saved on your device. Signed-out visitors, and accounts with no saved forecasting activity yet, see a 2026 recap of U.S. storm reports and GFC community totals through December 20. If optional usage statistics are on, GFC counts recap opens, last-scene reaches, guesses and skips, voice switches and card downloads.
 - **Winter workspace (beta):** Winter forecasting opens on beta with a map-first sidebar layout. Name your own period or event time windows, add snow or ice layers with custom categories and thresholds, draw and edit areas with undo/redo, add linked storm timeline entries, write the inline discussion, and export JSON or PNG/SVG map images with a legend and an unofficial forecast notice. Autosaves on this device. Cloud save remains a local preview in this stage.
 - **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them.
 - **Beta privacy policy (Clerk+D1):** The beta app now shows Privacy Policy Version 5 when sign-in uses Clerk and Cloudflare D1. It describes Clerk sign-in, D1 cloud saves, and account deletion on the beta path. Production and the public privacy page stay on Version 4.
@@ -66,6 +70,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Production keeps the v2 tools:** Mesoscale and Custom workspaces, derived mesoscale parameters, paint bucket, KMZ export, population estimate and coastline trim stay on in v3, and Mesoscale area styling joins them.
+- **Map dragging and scroll zoom:** Every map can be dragged with a mouse or finger and zoomed with the scroll wheel again, without first giving the map keyboard focus.
 - **Winter undo keeps typed times:** Undo and redo of a window or timeline time now restore the exact text you typed, not the normalized time. A change that only rewords a time (same time, new text) now counts as one undo step.
 
 - Winter window start and end fields in the desktop sidebar now have enough width to show full date and time values.
@@ -156,7 +162,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Winter time windows:** A period window is blocked with a message only when its typed times are unambiguously reversed: both ends carry a calendar date and the end is at most 60 days before the start (any other dated pair, such as 12/30 to 1/2 or Oct 15 to Apr 20, is allowed), or both ends name the same weekday and the end time is earlier than the start time. Other combinations, including different weekdays, a dated end with a weekday start, clock-only times, and word times, are allowed.
 - **Premium-expired notice on beta:** After a Premium subscription ends on beta, Cloud Library now shows the expired-premium notice, and Winter treats an account as lapsed only after a subscription has existed, so an abandoned checkout no longer shows a lapsed Premium state.
 - **Cloud Library after Premium ends:** Saved forecasts can now be deleted without an active Premium subscription. Saving and renaming still need Premium.
-- **Toolbar and map toggle status cues:** Forecast toolbar outlook, probability, ghost layer, and base map buttons, map drawing and edit mode buttons, and Winter comparison window buttons now announce their pressed state to screen readers, low-probability outlook buttons show a visible Low badge alongside screen-reader text instead of a color-only dot, and Year in Forecasting scene jump buttons announce the current scene.
+- **Toolbar and map toggle status cues:** Forecast toolbar outlook, probability, ghost layer, and base map buttons, map drawing and edit mode buttons, and Winter comparison window buttons now announce their pressed state to screen readers, and low-probability outlook buttons show a visible Low badge alongside screen-reader text instead of a color-only dot.
 - **Accessible button, toast, and link contrast:** Updated shared light- and dark-mode color tokens for buttons and their solid hover states, toast notifications, footer links, header mode toggles, and muted labels so text maintains WCAG AA readability across both themes.
 - **Error reporting while offline:** Failed page or stylesheet loads while your device is offline no longer create app error reports, while real errors and loading failures that reach GFC's server are still reported.
 - **Keyboard focus indicators:** Interactive controls, form inputs, dropdown menus, and popovers now show a consistent, high-contrast keyboard focus ring across light mode, dark mode, and Forced Colors Mode.
@@ -208,6 +214,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **App libraries:** Updated Clerk backend to 3.41.0 and Clerk React to 6.22.4 for sign-in, Redux Toolkit to 2.17.0 and React Redux to 9.3.3 for app state, Sentry React to 11.29.0 for error reporting, Immer to 11.2.26, Lucide icons to 1.96.0, and map styling to 13.12.0, with no forecast workflow changes.
 - **Build and marketing tooling:** Updated MapLibre GL to 6.23.1 for the marketing homepage maps and Marked to 18.4.4 for marketing markdown, along with Vite, Babel, Sentry build plugins, and lint tooling, with no change to forecast editing or display.
+- **Server error reporting:** Updated the server's @sentry/node SDK from 11.28.0 to 11.29.0 to keep hosted error monitoring current with no forecast workflow changes.
 - **Server libraries:** Updated Sentry Node to 11.28.0, Firebase Admin to 14.7.0, and Stripe to 23.4.0 to keep hosted error monitoring, account data access, and premium checkout reliable with no forecast workflow changes.
 - **App libraries:** Updated Clerk (3.40.0 backend, 6.22.3 React) for sign-in, Radix UI dialogs, menus, popovers, tabs, and tooltips, Sentry React 11.28.0 for error reporting, Firebase 13.5.1 for account data, Immer 11.2.15, Lucide 1.94.0 icons, React Router 8.5.5 for navigation, and related build and font tooling with no forecast workflow changes.
 - **Server libraries:** Updated Sentry Node to 11.27.0, express-rate-limit to 8.7.6, Firebase Admin to 14.6.0, and Stripe to 23.3.0 to keep hosted error monitoring, abuse protection, account data access, and premium checkout reliable with no forecast workflow changes.
