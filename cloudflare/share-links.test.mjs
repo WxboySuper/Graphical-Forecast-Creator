@@ -280,6 +280,16 @@ test('the database enforces the cap when creations race', async () => {
   assert.deepEqual(responses.map((response) => response.status).sort(), [201, 201, 201, 409]);
 });
 
+test('the database quota ignores retained admin-disabled links', async () => {
+  const env = await createEnv();
+  const now = new Date().toISOString();
+  const insert = env.DB.sqlite.prepare(`INSERT INTO share_links (id, user_id, display_name, cycle_date, days_json, snapshot_json, created_at, expires_at)
+    VALUES (?, ?, 'n', '2026-10-15', '[1]', '{}', ?, ?)`);
+  for (const id of ['a', 'b', 'c']) insert.run(id, USER, now, '2099-10-22T00:00:00.000Z');
+  env.DB.sqlite.prepare('UPDATE share_links SET disabled_at = ? WHERE id = ?').run(now, 'a');
+  assert.doesNotThrow(() => insert.run('d', USER, now, '2099-10-22T00:00:00.000Z'));
+});
+
 test('owners list only their own active links, without snapshot content', async () => {
   const env = await createEnv();
   const kept = await createId(env);
