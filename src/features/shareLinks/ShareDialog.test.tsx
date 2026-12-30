@@ -1,12 +1,12 @@
 import { getWorkflowTemplateById } from '../../components/ForecastWorkflow/workflowTemplates';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { fetchBetaApi } from '../../auth/clerkAuthBackend';
+import { fetchBetaApi, isBetaClerkD1Mode } from '../../auth/clerkAuthBackend';
 import { flag } from '../../config/flags';
 import { trackEvent } from '../../lib/telemetry';
 import type { ForecastCycle } from '../../types/outlooks';
 import { ShareDialog } from './ShareDialog';
 
-jest.mock('../../auth/clerkAuthBackend', () => ({ fetchBetaApi: jest.fn() }));
+jest.mock('../../auth/clerkAuthBackend', () => ({ fetchBetaApi: jest.fn(), isBetaClerkD1Mode: jest.fn(() => true) }));
 jest.mock('../../config/flags', () => ({ flag: jest.fn(() => true) }));
 jest.mock('../../lib/telemetry', () => ({ trackEvent: jest.fn() }));
 
@@ -30,7 +30,10 @@ async function open() {
   return create;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  (isBetaClerkD1Mode as jest.Mock).mockReturnValue(true);
+});
 
 it('hides sharing when disabled, signed out or outside Severe', () => {
   (flag as jest.Mock).mockReturnValueOnce(false);
@@ -40,6 +43,13 @@ it('hides sharing when disabled, signed out or outside Severe', () => {
   rerender(<ShareDialog cycle={cycle} workspace="severe" />);
   expect(screen.queryByText('Share')).toBeNull();
   rerender(<ShareDialog cycle={cycle} workspace="custom" uid="owner" />);
+  expect(screen.queryByText('Share')).toBeNull();
+  expect(fetchBetaApi).not.toHaveBeenCalled();
+});
+
+it('hides owner sharing when the Clerk and D1 API is unavailable', () => {
+  (isBetaClerkD1Mode as jest.Mock).mockReturnValue(false);
+  render(<ShareDialog cycle={cycle} workspace="severe" uid="firebase-owner" />);
   expect(screen.queryByText('Share')).toBeNull();
   expect(fetchBetaApi).not.toHaveBeenCalled();
 });
