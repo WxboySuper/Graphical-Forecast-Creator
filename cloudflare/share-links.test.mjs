@@ -350,6 +350,25 @@ test('only an admin can disable a link, and disabled links look unknown', async 
   assert.equal(await disabled.text(), await unknown.text());
 });
 
+test('admin-disabled links disappear from the owner list and free an active slot', async () => {
+  const env = await createEnv({ ADMIN_CLERK_ID_ALLOWLIST: 'admin_user' });
+  const disabled = await createId(env);
+  const kept = [await createId(env), await createId(env)];
+  assert.equal((await create(env)).status, 409);
+
+  assert.equal((await call(env, '/api/admin/share-links/disable', {
+    method: 'POST', user: 'admin_user', body: { id: disabled },
+  })).status, 200);
+
+  const listed = await (await call(env, '/api/share-links')).json();
+  assert.deepEqual(listed.links.map((link) => link.id).sort(), kept.sort());
+  assert.equal((await create(env)).status, 201);
+  const noLongerAvailable = await readShare(env, disabled);
+  const unknown = await readShare(env, 'Z'.repeat(22));
+  assert.equal(noLongerAvailable.status, unknown.status);
+  assert.equal(await noLongerAvailable.text(), await unknown.text());
+});
+
 test('admin disable rejects request bodies over the small JSON limit', async () => {
   const env = await createEnv({ ADMIN_CLERK_ID_ALLOWLIST: 'admin_user' });
   const id = await createId(env);
