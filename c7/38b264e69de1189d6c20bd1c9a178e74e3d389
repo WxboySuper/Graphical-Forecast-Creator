@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_ca61c332ca4843::t_fd2cd28360f2e3 42
+src/pages/AccountBillingCard.test.tsx
+  s_ca61c332ca4843::t_d5e777bc247b5c 224-243
+src/pages/AccountBillingCard.tsx
+  s_ca61c332ca4843::t_b364723284819a 6,54-75,170,253-260
+src/pages/AccountPage.css
+  s_ca61c332ca4843::t_17fd9d37d8f584 487-502
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c738b264e69de1189d6c20bd1c9a178e74e3d389",
+  "prompts": {},
+  "sessions": {
+    "s_ca61c332ca4843": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc712a5f-e881-484f-b704-b891a3773b12",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
