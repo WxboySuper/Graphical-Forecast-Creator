@@ -37,12 +37,14 @@ test('production Clerk+D1 config declares the same var names as beta', () => {
   assert.deepEqual(Object.keys(production.vars).sort(), Object.keys(beta.vars).sort());
 });
 
-test('production Clerk+D1 config keeps its own Worker name and never claims beta or the Firebase production hostname', () => {
+test('production Clerk+D1 config keeps its own Worker name and claims only the production app hostname', () => {
   assert.notEqual(production.name, beta.name);
   assert.notEqual(production.name, 'gfc-production');
   const hostnames = production.routes.map((route) => route.pattern);
   assert.equal(hostnames.length, 1);
-  assert.doesNotMatch(hostnames[0], /gfcweather\.com/);
+  assert.equal(hostnames[0], 'app.gfcweather.com');
+  assert.equal(production.vars.PUBLIC_ORIGIN, 'https://app.gfcweather.com');
+  assert.equal(production.vars.CORS_ALLOWED_ORIGINS, 'https://app.gfcweather.com');
   assert.equal(production.workers_dev, false);
 });
 
@@ -55,7 +57,6 @@ test('production Clerk+D1 config uses only the placeholders that cutover must re
   const placeholders = [...new Set(productionSource.match(/SET_[A-Z0-9_]+/g) ?? [])].sort();
   assert.deepEqual(placeholders, [
     'SET_AFTER_CREATING_PRODUCTION_D1',
-    'SET_PRODUCTION_CLERK_D1_HOSTNAME',
   ]);
   assert.equal(production.d1_databases[0].database_id, 'SET_AFTER_CREATING_PRODUCTION_D1');
 });
