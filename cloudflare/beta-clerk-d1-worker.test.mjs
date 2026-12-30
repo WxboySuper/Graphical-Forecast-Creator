@@ -3748,6 +3748,9 @@ test('daily cleanup reports a missing reminder delivery migration and still runs
   const steps = [];
   const db = {
     prepare(query) {
+      if (query.startsWith('DELETE FROM share_links')) {
+        return { run: async () => { steps.push('share-link purge'); } };
+      }
       if (query.includes('INSERT INTO premium_trial_reminders')) {
         return { bind: () => ({ run: async () => { steps.push('queue'); } }) };
       }
@@ -3770,7 +3773,7 @@ test('daily cleanup reports a missing reminder delivery migration and still runs
   try {
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
-  assert.deepEqual(steps, ['queue', 'delivery', 'retention', 'retention']);
+  assert.deepEqual(steps, ['queue', 'delivery', 'retention', 'retention', 'share-link purge']);
   assertSentryReport(recorder.calls, 'scheduled-trial-reminder-delivery-failed');
 });
 
