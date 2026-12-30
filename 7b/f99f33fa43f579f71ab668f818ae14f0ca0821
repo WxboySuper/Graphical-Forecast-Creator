@@ -1,0 +1,21 @@
+desktop/pnpm-lock.yaml
+  s_1dd59cc88d6561::t_31cf2febcae4e8 8,925-926,1279,1896,2098
+desktop/pnpm-workspace.yaml
+  s_1dd59cc88d6561::t_35931a89351059 9,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7bf99f33fa43f579f71ab668f818ae14f0ca0821",
+  "prompts": {},
+  "sessions": {
+    "s_1dd59cc88d6561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb4b525e-39b6-4d89-b8d9-b226664fed13",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
