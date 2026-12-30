@@ -40,6 +40,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Account billing card:** The billing status shows active instead of an internal verification code, the included-Premium note is in plain words, and the free trial offer has its own clear panel that you can collapse. Premium that was granted to an account is now marked as included instead of looking like a paid plan.
+- **Empty account notice:** The notice for an account with no earlier data is now a quiet information note you can close, not a red error box.
 
 <!-- Production fixes for the stable v3.x line go here. -->
 
