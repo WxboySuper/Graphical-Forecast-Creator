@@ -10,7 +10,7 @@ const step = workflow.split('\n        id: detect\n')[1]?.split('\n  quality:\n'
 const script = (step.split('\n        run: |\n')[1] ?? '').replace(/^ {10}/gm, '');
 
 // Runs the real detect step in an empty directory, where no beta tag exists, so an unblocked run proceeds.
-const detect = (event, mode) => {
+const detect = (event, mode, onlyIfChanged = 'false') => {
   const dir = mkdtempSync(path.join(tmpdir(), 'gfc-beta-mode-'));
   try {
     spawnSync('git', ['init', '-q'], { cwd: dir });
@@ -21,7 +21,7 @@ const detect = (event, mode) => {
         ...process.env,
         GITHUB_EVENT_NAME: event,
         BETA_RELEASE_MODE: mode,
-        ONLY_IF_CHANGED: 'false',
+        ONLY_IF_CHANGED: onlyIfChanged,
         EXPLICIT_VERSION: '',
         DRY_RUN: 'false',
         GITHUB_OUTPUT: 'out',
@@ -51,4 +51,11 @@ test('manual mode skips scheduled betas, and so does any unrecognised value', ()
 
 test('a beta started by hand still runs in manual mode', () => {
   assert.equal(detect('workflow_dispatch', 'manual'), 'proceed=true');
+});
+
+// cloudflare/mesoscale-scheduler.mjs starts the six-hourly beta with workflow_dispatch and only_if_changed=true.
+test('manual mode skips the beta the scheduler Worker dispatches', async () => {
+  const { JOBS } = await import('../../cloudflare/mesoscale-scheduler.mjs');
+  const job = Object.values(JOBS).flat().find((entry) => entry.workflow === 'release-beta.yml');
+  assert.equal(detect('workflow_dispatch', 'manual', job.inputs.only_if_changed), 'proceed=false');
 });
