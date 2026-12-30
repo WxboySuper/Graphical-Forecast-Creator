@@ -77,7 +77,7 @@ Beta release notes list only the pull requests merged since the previous beta ta
 
 Manual beta runs are a click in Actions, or `gh workflow run release-beta.yml --ref main -f dry_run=false`. Concurrency group `beta-release`. Beta cuts only bump `package.json`; `CHANGELOG.md` is not rewritten.
 
-To stop the scheduled cuts, set the `BETA_RELEASE_MODE` repository variable to `manual` (`gh variable set BETA_RELEASE_MODE --body manual`). Hand-started runs still work. Set it back to `auto`, or delete it, to resume the schedule. Any other value also stops the schedule.
+To stop the automatic cuts, set the `BETA_RELEASE_MODE` repository variable to `manual` (`gh variable set BETA_RELEASE_MODE --body manual`). The automatic cuts come from GitHub's schedule and from the `gfc-mesoscale-scheduler` Worker, which dispatches the workflow with `only_if_changed` ticked, so both are skipped. To cut by hand, untick it: `gh workflow run release-beta.yml --ref main -f dry_run=false -f only_if_changed=false`. Set it back to `auto`, or delete it, to resume the schedule. Any other value also stops them.
 
 ### Beta sequence
 
