@@ -114,6 +114,21 @@ it('includes the workflow discussion on Day 5 without sharing Day 4 maps', async
   const body = JSON.parse((fetchBetaApi as jest.Mock).mock.calls[1][1].body);
   expect(body.snapshot.days).toMatchObject([{ day: 5, discussion: { diyContent: 'Wind', validStart: '2026-05-02T12:00:00Z', validEnd: '2026-05-03T12:00:00Z' } }]);
 });
+
+it('filters low probability outlooks that are not valid for the selected day', async () => {
+  const day4Cycle = { ...cycle, currentDay: 4, days: {
+    4: { ...day, day: 4, metadata: { ...day.metadata, lowProbabilityOutlooks: ['tornado'] }, data: { 'day4-8': new Map() } },
+  } } as unknown as ForecastCycle;
+  reply({ limit: 3, links: [] });
+  reply({ link });
+  render(<ShareDialog cycle={day4Cycle} workspace="severe" uid="owner" />);
+  fireEvent.click(screen.getByText('Share'));
+  fireEvent.click(await screen.findByText('Create link'));
+  await screen.findByText('Copy link');
+  const body = JSON.parse((fetchBetaApi as jest.Mock).mock.calls[1][1].body);
+  expect(body.snapshot.days[0].lowProbabilityOutlooks).toEqual([]);
+});
+
 it('publishes the whole Mesoscale discussion without model context or days', async () => {
   reply({ limit: 3, links: [] });
   reply({ link: { ...link, days: [] } }, 201);
