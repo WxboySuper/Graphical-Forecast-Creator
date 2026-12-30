@@ -1,6 +1,6 @@
 import type { WorkflowMetadata } from '../../types/workflow';
 import { useEffect, useState } from 'react';
-import { fetchBetaApi } from '../../auth/clerkAuthBackend';
+import { fetchBetaApi, isBetaClerkD1Mode } from '../../auth/clerkAuthBackend';
 import { trackEvent } from '../../lib/telemetry';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../../components/ui/dialog';
@@ -189,6 +189,7 @@ function ShareForm(props: Props) {
 export function ShareDialog(props: Props) {
   const { workspace, uid, product } = props;
   if (!flag('shareLinks')) return null;
+  if (!isBetaClerkD1Mode()) return null;
   if (product ? !flag('mesoscaleWorkspace') : workspace !== 'severe') return null;
   if (!uid) return null;
   return <Dialog key={uid}>
